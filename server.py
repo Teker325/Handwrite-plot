@@ -505,7 +505,7 @@ def run_job(jid, doc_id, font_id, cfg, page_spec, formats):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "PERO/1.0"
+    server_version = "PERO/1.0.1"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):

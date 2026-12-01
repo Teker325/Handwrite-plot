@@ -1,6 +1,6 @@
 {
   "name": "handwrite-plot",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Handwrite-plot — DOCX/PDF to handwritten plotter pages",
   "main": "main.js",
   "private": true,

@@ -44,7 +44,7 @@ try {
 $appDir = Join-Path $root "dist-electron\Handwrite-plot-win32-x64"
 
 # 3. Portable ZIP ------------------------------------------------------------
-$portable = Join-Path $root "Handwrite-plot-portable.zip"
+$portable = Join-Path $root "Handwrite-plot-1.0.1-portable.zip"
 if (Test-Path $portable) { Remove-Item $portable -Force }
 Compress-Archive -Path $appDir -DestinationPath $portable -CompressionLevel Optimal
 Write-Host "Portable: $portable"
@@ -54,7 +54,7 @@ $iscc = "C:\Users\user\AppData\Local\Programs\Inno Setup 6\ISCC.exe"
 if (Test-Path $iscc) {
     & $iscc (Join-Path $root "packaging\installer.iss")
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
-    Write-Host "Installer: $(Join-Path $root 'installer\Handwrite-plot-1.0.0-setup.exe')"
+    Write-Host "Installer: $(Join-Path $root 'installer\Handwrite-plot-1.0.1-setup.exe')"
 } else {
     Write-Host "Inno Setup not found; installer skipped. Install JRSoftware.InnoSetup."
 }

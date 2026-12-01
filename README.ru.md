@@ -17,9 +17,9 @@
 
 ## Готовые сборки
 
-- `Handwrite-plot-portable.zip` — распаковать и запустить `Handwrite-plot.exe`.
-- `Handwrite-plot-1.0.0-setup.exe` — установщик.
-- `Handwrite-plot-source.zip` — исходники одним архивом.
+- `Handwrite-plot-1.0.1-portable.zip` — распаковать и запустить `Handwrite-plot.exe`.
+- `Handwrite-plot-1.0.1-setup.exe` — установщик.
+- `Handwrite-plot-1.0.1-source.zip` — исходники одним архивом.
 
 В установщике приложение ставится в
 `%LOCALAPPDATA%\Programs\Handwrite-plot`, поэтому папка данных доступна для
@@ -109,7 +109,7 @@ Handwrite-plot/
 git init
 git add .
 git status   # не должно быть data/, release/, dist*/, node_modules/
-git commit -m "Handwrite-plot 1.0.0"
+git commit -m "Handwrite-plot 1.0.1"
 git branch -M main
 git remote add origin https://github.com/ВАШ_НИК/handwrite-plot.git
 git push -u origin main
@@ -118,14 +118,14 @@ git push -u origin main
 Релиз:
 
 ```powershell
-gh release create v1.0.0 .\Handwrite-plot-portable.zip `
-  .\installer\Handwrite-plot-1.0.0-setup.exe `
-  .\Handwrite-plot-source.zip `
-  --title "Handwrite-plot 1.0.0" --notes "Первая версия"
+gh release create v1.0.1 .\Handwrite-plot-1.0.1-portable.zip `
+  .\installer\Handwrite-plot-1.0.1-setup.exe `
+  .\Handwrite-plot-1.0.1-source.zip `
+  --title "Handwrite-plot 1.0.1" --notes "Первая версия"
 ```
 
 Без Git и GitHub CLI: создайте репозиторий на github.com, загрузите содержимое
-распакованного `Handwrite-plot-source.zip` через **Add file → Upload files**,
+распакованного `Handwrite-plot-1.0.1-source.zip` через **Add file → Upload files**,
 затем создайте **Releases → Draft a new release** и приложите ZIP и установщик.
 
 ## Лицензии

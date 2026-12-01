@@ -18,6 +18,8 @@ __pycache__/
 boot.log
 installer-release.iss
 Handwrite-plot-portable.zip
+Handwrite-plot-*-portable.zip
 Handwrite-plot-source.zip
+Handwrite-plot-*-source.zip
 .DS_Store
 Thumbs.db

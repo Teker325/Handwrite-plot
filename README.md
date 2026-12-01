@@ -20,9 +20,9 @@ Russian documentation: [README.ru.md](README.ru.md).
 
 ## Downloads
 
-- `Handwrite-plot-portable.zip` — unpack and run `Handwrite-plot.exe`.
-- `Handwrite-plot-1.0.0-setup.exe` — Windows installer.
-- `Handwrite-plot-source.zip` — the complete source archive.
+- `Handwrite-plot-1.0.1-portable.zip` — unpack and run `Handwrite-plot.exe`.
+- `Handwrite-plot-1.0.1-setup.exe` — Windows installer.
+- `Handwrite-plot-1.0.1-source.zip` — the complete source archive.
 
 The installer places the app in `%LOCALAPPDATA%\Programs\Handwrite-plot`, so
 its data directory is writable. Documents, custom fonts and generated pages are
@@ -125,7 +125,7 @@ be up to 2 GB.
 git init
 git add .
 git status   # data/, release/, dist*/, node_modules/ must not be listed
-git commit -m "Handwrite-plot 1.0.0"
+git commit -m "Handwrite-plot 1.0.1"
 git branch -M main
 git remote add origin https://github.com/YOUR_NAME/handwrite-plot.git
 git push -u origin main
@@ -134,14 +134,14 @@ git push -u origin main
 Create a release:
 
 ```powershell
-gh release create v1.0.0 .\Handwrite-plot-portable.zip `
-  .\installer\Handwrite-plot-1.0.0-setup.exe `
-  .\Handwrite-plot-source.zip `
-  --title "Handwrite-plot 1.0.0" --notes "First release"
+gh release create v1.0.1 .\Handwrite-plot-1.0.1-portable.zip `
+  .\installer\Handwrite-plot-1.0.1-setup.exe `
+  .\Handwrite-plot-1.0.1-source.zip `
+  --title "Handwrite-plot 1.0.1" --notes "First release"
 ```
 
 Without Git/GitHub CLI: create a repository on github.com, upload the contents
-of the unpacked `Handwrite-plot-source.zip` via **Add file → Upload files**, then
+of the unpacked `Handwrite-plot-1.0.1-source.zip` via **Add file → Upload files**, then
 use **Releases → Draft a new release** and attach the ZIP and installer.
 
 ## Licenses
