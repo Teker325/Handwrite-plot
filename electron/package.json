@@ -1,0 +1,15 @@
+{
+  "name": "handwrite-plot",
+  "version": "1.0.0",
+  "description": "Handwrite-plot — DOCX/PDF to handwritten plotter pages",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "package": "electron-packager . Handwrite-plot --platform=win32 --arch=x64 --out=../dist-electron --overwrite --icon=../assets/app.ico --extra-resource=../dist-server/Handwrite-server --asar"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "33.4.11"
+  }
+}

@@ -1,0 +1,23 @@
+# Handwrite-plot
+data/
+node_modules/
+electron/node_modules/
+build/
+build-server/
+release/
+dist/
+dist-electron/
+dist-server/
+installer/
+portable/
+.pylibs/
+.tmp/
+__pycache__/
+*.py[cod]
+*.log
+boot.log
+installer-release.iss
+Handwrite-plot-portable.zip
+Handwrite-plot-source.zip
+.DS_Store
+Thumbs.db
