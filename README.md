@@ -1,412 +1,157 @@
-/* Handwrite-plot UI localization.
- *
- * The source interface is Russian. This file changes the visible text to
- * English when the user chooses English; all changes are made on the DOM, so
- * the HTML stays simple and the Russian version is always intact.
- */
-(function () {
-  'use strict';
+# Handwrite-plot
 
-  const EN = {
-    'Handwrite-plot — рукописные листы для плоттера': 'Handwrite-plot — handwritten sheets for a plotter',
-    'рукописные листы для плоттера': 'handwritten sheets for a plotter',
-    'локальный сервер': 'local server',
-    'документ не загружен': 'no document loaded',
-    'Перетащите документ или нажмите Ctrl+V': 'Drop a document or press Ctrl+V',
-    'DOCX или PDF · до 32 МБ': 'DOCX or PDF · up to 32 MB',
-    'знаков': 'characters',
-    'штрихов': 'strokes',
-    'подъёмов': 'lifts',
-    'м линии': 'm of line',
-    'мин': 'min',
-    'страница': 'page',
-    'страницы': 'pages',
-    'страниц': 'pages',
-    'Выбрать файл': 'Choose file',
-    'или открыть пример': 'or open the demo',
-    'Лист': 'Sheet',
-    'Строки': 'Ruling',
-    'Почерк': 'Handwriting',
-    'Плоттер': 'Plotter',
-    'Формат листа': 'Sheet format',
-    'Свой': 'Custom',
-    'Ширина, мм': 'Width, mm',
-    'Высота, мм': 'Height, mm',
-    'Поля текста': 'Text margins',
-    'Слева': 'Left',
-    'Справа': 'Right',
-    'Сверху': 'Top',
-    'Снизу': 'Bottom',
-    'Рамка': 'Frame',
-    'по краю листа': 'at the sheet edge',
-    'Отступ рамки, мм': 'Frame inset, mm',
-    'Толщина, мм': 'Width, mm',
-    'Рисовать линии строк': 'Draw ruled lines',
-    'плоттер проведёт их пером': 'the plotter will draw them with the pen',
-    'Количество строк': 'Line count',
-    'Шаг строк, мм': 'Line pitch, mm',
-    'Высота строчных, мм': 'X-height, mm',
-    'Первая базовая, мм': 'First baseline, mm',
-    'ставить первую строку автоматически': 'place the first line automatically',
-    'Первая страница': 'First page',
-    'Начать текст с строки': 'Start text at line',
-    'Только для первого листа:': 'First sheet only:',
-    'Заполнение поля': 'Field fill',
-    'Сетка ещё не рассчитана': 'The grid is not calculated yet',
-    'Подогнать шаг': 'Fit the pitch',
-    'Строчные = ½ шага': 'X-height = ½ pitch',
-    'Сбросить сетку': 'Reset grid',
-    'Как считается высота': 'How the height is calculated',
-    'Шаг × (строк − 1) + верхние выносные + нижние хвосты должны помещаться в поле между полями. Если не сходится, уменьшите шаг на сотые или число строк.':
-      'Pitch × (lines − 1) + ascenders + descenders must fit between the margins. If it does not, reduce the pitch by hundredths or reduce the line count.',
-    '+ свой SVG': '+ custom SVG',
-    'Посадка букв': 'Letter fit',
-    'Разброс посадки': 'Position jitter',
-    '0,10 мм': '0.10 mm',
-    'Наклон': 'Slant',
-    'Межбуквенное, %': 'Letter spacing, %',
-    'Пробел, +мм': 'Word space, +mm',
-    'Связки и варианты': 'Joins and variants',
-    'Соединять буквы': 'Join letters',
-    'Соединять заглавные': 'Join capitals',
-    'Варианты букв': 'Glyph variants',
-    'Умное сжатие интервалов': 'Smart spacing',
-    'Абзацы': 'Paragraphs',
-    'Пустых строк между': 'Blank lines between',
-    'Красная строка, мм': 'First-line indent, mm',
-    'Масштаб заголовков': 'Heading scale',
-    'Выравнивание': 'Alignment',
-    'по левому краю': 'left',
-    'по центру': 'center',
-    'по правому краю': 'right',
-    'Переносить слова': 'Hyphenate words',
-    'авто (ru/en)': 'auto (ru/en)',
-    'русский': 'Russian',
-    'Заполнять строки до правого края': 'Fill lines to the right margin',
-    'Строка растягивается на доли миллиметра по буквам и пробелам, поэтому доходит до края без больших дыр. Последняя строка абзаца не растягивается.':
-      'The line is tracked by fractions of a millimetre across letters and spaces, so it reaches the margin without large holes. The last line of a paragraph is not stretched.',
-    'Учитывать жирный текст из документа': 'Honour bold text from the document',
-    'В DOCX иногда весь текст помечен жирным. Выключено — двойной штрих у слов не рисуется.':
-      'DOCX files sometimes mark all text as bold. When off, words are not drawn with a double stroke.',
-    'Заголовки': 'Headings',
-    'Утолщать заголовки': 'Bold headings',
-    'H1 и H2+': 'H1 and H2+',
-    'H1: строк до': 'H1: blank lines before',
-    'H1: строк после': 'H1: blank lines after',
-    'H2+: строк до': 'H2+: blank lines before',
-    'H2+: строк после': 'H2+: blank lines after',
-    'H1 — заголовок, H2+ — подзаголовок. Пустые строки считаются по сетке листа: например, до H1 — 2, до H2 — 1.':
-      'H1 is a heading, H2+ is a subheading. Blank lines follow the sheet grid: for example 2 before H1 and 1 before H2.',
-    'Работа с документом': 'Document handling',
-    'Пропустить шапку': 'Skip the title block',
-    'Начало текста (регулярка)': 'Text start (regex)',
-    'Отступ у нумерованных пунктов': 'Indent numbered items',
-    'Брать таблицы': 'Include tables',
-    'Ориентация страниц': 'Page orientation',
-    'Инвертировать X': 'Invert X',
-    'Инвертировать Y': 'Invert Y',
-    'Поворот листа': 'Sheet rotation',
-    'Применять к': 'Apply to',
-    'всем страницам': 'all pages',
-    'нечётным': 'odd pages',
-    'чётным': 'even pages',
-    'выбранным': 'selected pages',
-    'Страницы': 'Pages',
-    'Инверсия X/Y формулой меняет только G-code. «Начало координат через G92» переносит ноль в текущее положение пера, а «Смена оси на контроллере» отправляет команду прошивке и отключает формулу. Поворот меняет сам лист и PDF. Сначала инверсия, затем поворот; 90° — по часовой. Нумерация страниц с 1-й.':
-      'Formula X/Y inversion changes only G-code. “G92 work origin” makes the current pen position zero, and “Controller axis command” sends a firmware command and disables the formula. Rotation changes the sheet and PDF. Inversion is applied before rotation; 90° is clockwise. Pages are numbered from 1.',
-    'Скорости и перо': 'Feeds and pen',
-    'Скорость XY, мм/мин': 'XY feed, mm/min',
-    'Скорость Z, мм/мин': 'Z feed, mm/min',
-    'Перо опущено, Z': 'Pen down, Z',
-    'Перо поднято, Z': 'Pen up, Z',
-    'Смещение X, мм': 'X offset, mm',
-    'Смещение Y, мм': 'Y offset, mm',
-    'Начало координат через G92': 'G92 work origin',
-    'G92 делает текущее положение пера нулём, а смещение не прибавляется к каждой точке. Перед запуском поставьте перо в начало листа. G92 сдвигает ноль, но не меняет направление оси.':
-      'G92 makes the current pen position zero and the offset is not added to every point. Put the pen at the sheet origin before starting. G92 shifts the zero but does not change the axis direction.',
-    'Смена оси на контроллере, команда': 'Controller axis command',
-    'Если команда задана, она идёт в начале G-code, а инверсия X/Y формулой отключается. Направление меняет сама прошивка: GRBL — $3=3, Marlin — M92 со своими шагами.':
-      'When set, the command is placed at the top of the G-code and formula X/Y inversion is disabled. The firmware changes the direction: GRBL — $3=3; Marlin — M92 with its own steps.',
-    'Возврат в X0 Y0 после листа': 'Return to X0 Y0 after each sheet',
-    'перо уже поднято': 'the pen is already up',
-    'Оптимизация': 'Optimization',
-    'Склеивать штрихи': 'Join strokes',
-    'меньше подъёмов пера': 'fewer pen lifts',
-    'Мостик, мм': 'Bridge, mm',
-    'Упрощение, мм': 'Simplify, mm',
-    'Толщина пера в SVG, мм': 'Pen width in SVG, mm',
-    'Проверьте перед запуском': 'Check before plotting',
-    'Ноль координат — левый верхний угол листа. Инверсии X/Y компенсируют направление осей в G-code. У повёрнутых страниц ширина и высота меняются местами — проверьте поле плоттера.':
-      'The origin is the top-left corner of the sheet. X/Y inversion compensates the axis direction in G-code. Rotated pages swap width and height; check the plotter field.',
-    'Папка данных': 'Data folder',
-    'Сбросить настройки': 'Reset settings',
-    'Предпросмотр': 'Preview',
-    'Лист 1': 'Page 1',
-    'Загрузите документ, чтобы увидеть раскладку': 'Load a document to see the layout',
-    'Начните с документа': 'Start with a document',
-    'Перетащите DOCX или PDF в панель слева либо вставьте файл через':
-      'Drop a DOCX or PDF into the left panel, or paste a file with',
-    'Посмотреть на примере': 'View the demo',
-    'Раскладываю текст…': 'Laying out the text…',
-    'Экспорт': 'Export',
-    'Собрать листы': 'Build sheets',
-    'Сгенерировать': 'Generate',
-    'Готовлю…': 'Preparing…',
-    'Один лист = один SVG, один G-code и один PDF. В архив также попадут настройки и общий PDF.':
-      'One sheet = one SVG, one G-code and one PDF. The archive also contains settings and the combined PDF.',
-    'Результат': 'Result',
-    'Листы готовы': 'Sheets are ready',
-    'Коротко': 'Quick guide',
-    'Как это работает': 'How it works',
-    '1. Документ.': '1. Document.',
-    '2. Лист.': '2. Sheet.',
-    '3. Почерк.': '3. Handwriting.',
-    'Заголовки.': 'Headings.',
-    'Масштаб.': 'Scale.',
-    '4. Плоттер.': '4. Plotter.',
-    'Всё работает локально: файлы не уходят в интернет. Результаты лежат в папке':
-      'Everything runs locally: files never go to the internet. Results are stored in',
-    'Завершение работы': 'Shut down',
-    'Закрыть Handwrite-plot?': 'Close Handwrite-plot?',
-    'Сервер остановится. Загруженные документы, шрифты и готовые листы сохранятся в папке':
-      'The server will stop. Uploaded documents, fonts and generated sheets are kept in',
-    'Сейчас идёт генерация — выключение прервёт её. Дождитесь окончания.':
-      'Generation is running; shutting down will interrupt it. Wait until it finishes.',
-    'Запустить снова:': 'Start again:',
-    'Отмена': 'Cancel',
-    'Сервер остановлен': 'Server stopped',
-    'Handwrite-plot закрыт': 'Handwrite-plot closed',
-    'Документы и готовые листы сохранены в папке':
-      'Documents and generated sheets are saved in',
-    'Чтобы начать снова, запустите': 'To start again, run'
-  };
+A local Windows application that turns DOCX/PDF files into handwritten pages
+for a pen plotter. Page format, ruled grid, handwriting style and G-code are
+configured in one window; the preview updates instantly; the output is SVG,
+G-code, PDF and ZIP.
 
-  const EN_ATTRS = {
-    'Как это работает': 'How it works',
-    'Помощь': 'Help',
-    'Открыть папку с данными': 'Open the data folder',
-    'Закрыть Handwrite-plot': 'Close Handwrite-plot',
-    'Выключить приложение': 'Close the application',
-    'Загрузить документ': 'Load a document',
-    'Заменить документ': 'Replace the document',
-    'Настройки': 'Settings',
-    'Повернуть лист': 'Rotate the sheet',
-    'например $3=3 для GRBL': 'for example $3=3 for GRBL',
-    'Показать/скрыть линии сетки': 'Show or hide the grid',
-    'Линии сетки': 'Grid lines',
-    'Уменьшить': 'Zoom out',
-    'Масштаб, %': 'Zoom, %',
-    'Масштаб в процентах': 'Zoom in percent',
-    'Увеличить': 'Zoom in',
-    'Вписать в окно': 'Fit to window',
-    'Вписать': 'Fit',
-    'Предыдущая страница': 'Previous page',
-    'Следующая страница': 'Next page',
-    'все': 'all',
-    'Закрыть': 'Close'
-  };
+Handwrite-plot runs as a standalone Electron window. A local Python server is
+started inside the app, so no browser tab or address bar is involved.
 
-  const HELP_EN = `
-    <p><b>1. Document.</b> Load a DOCX or PDF with a text layer, or paste a file with <b>Ctrl+V</b>. Scans without OCR will not work — the app does not recognise images.</p>
-    <p><b>2. Sheet.</b> Choose the format, margins and frame. The “Ruling” tab controls line count and pitch, x-height and the optional start line on the first sheet.</p>
-    <p><b>3. Handwriting.</b> Pick a bundled font or upload your own single-line SVG font. Joins, glyph variants and position jitter make the text look alive.</p>
-    <p><b>Headings.</b> H1/H2+ bold can be switched off. Blank lines before and after headings are configured separately.</p>
-    <p><b>Scale.</b> 100% is the physical sheet size at 96 dpi. Enter a zoom percentage manually or use “Fit”, which uses the smaller of the available width and height.</p>
-    <p><b>4. Plotter.</b> Check axis direction and feeds. X/Y inversion changes only G-code; rotation changes the sheet and PDF. “G92 work origin” makes the current pen position zero. “Controller axis command” sends a firmware command and disables the formula. “Return to X0 Y0” brings the pen back after each sheet. Z=0 is pen up, Z=5 is pen down unless your machine is inverted.</p>
-    <p class="muted">Everything runs locally. Stop the app with the power button in the top-right corner.</p>
-  `;
+![Handwrite-plot interface](docs/screenshot.png)
 
-  const HELP_RU = null;
-  let helpOriginal = null;
+## AI assistance
 
-  function getLang() {
-    try {
-      const stored = localStorage.getItem('pero.lang');
-      if (stored === 'en' || stored === 'ru') return stored;
-    } catch (_) {}
-    const q = new URLSearchParams(location.search).get('lang');
-    if (q === 'en' || q === 'ru') return q;
-    return (navigator.language || 'en').toLowerCase().startsWith('ru') ? 'ru' : 'en';
-  }
+The project was developed with substantial assistance from an AI coding
+assistant. The human maintainer reviewed, edited, tested and is responsible for
+the code and releases. See [AI.md](AI.md) for details.
 
-  const LANG = getLang();
+Russian documentation: [README.ru.md](README.ru.md).
 
-  function preserveSpace(original, replacement) {
-    const leading = original.match(/^\s*/)[0];
-    const trailing = original.match(/\s*$/)[0];
-    return leading + replacement + trailing;
-  }
+## Downloads
 
-  function translateText(raw) {
-    if (!raw) return raw;
-    const key = raw.trim();
-    if (!key) return raw;
-    if (EN[key]) return preserveSpace(raw, EN[key]);
+- `Handwrite-plot-portable.zip` — unpack and run `Handwrite-plot.exe`.
+- `Handwrite-plot-1.0.0-setup.exe` — Windows installer.
+- `Handwrite-plot-source.zip` — the complete source archive.
 
-    // Dynamic messages produced by app.js and the engine.
-    let m = key.match(/^Документ «(.*)» загружен$/);
-    if (m) return preserveSpace(raw, `Document “${m[1]}” uploaded`);
-    m = key.match(/^Шрифт «(.*)» добавлен$/);
-    if (m) return preserveSpace(raw, `Font “${m[1]}” added`);
-    m = key.match(/^Лист (\d+)$/);
-    if (m) return preserveSpace(raw, `Page ${m[1]}`);
-    m = key.match(/^Лист (\d+) ·/);
-    if (m) return preserveSpace(raw, key.replace(/^Лист /, 'Page '));
-    m = key.match(/^Готово: (\d+) (?:лист|листа|листов)$/);
-    if (m) return preserveSpace(raw, `Done: ${m[1]} page${m[1] === '1' ? '' : 's'}`);
-    m = key.match(/^(\d+) (?:лист|листа|листов) готовы$/);
-    if (m) return preserveSpace(raw, `${m[1]} pages ready`);
-    m = key.match(/^(\d+) лист(?:а|ов)?$/);
-    if (m) return preserveSpace(raw, `${m[1]} page${m[1] === '1' ? '' : 's'}`);
-    m = key.match(/^(\d+) (?:страница|страницы|страниц)$/);
-    if (m) return preserveSpace(raw, `${m[1]} page${m[1] === '1' ? '' : 's'}`);
-    m = key.match(/·\s*(\d+) (?:страница|страницы|страниц)$/);
-    if (m) return preserveSpace(raw, key.replace(/·\s*\d+ (?:страница|страницы|страниц)$/, `· ${m[1]} pages`));
-    if (key.startsWith('Заменены отсутствующие символы:')) {
-      return preserveSpace(raw, key.replace('Заменены отсутствующие символы:', 'Missing characters replaced:'));
-    }
-    if (key.startsWith('В шрифте нет')) {
-      return preserveSpace(raw, key.replace('В шрифте нет', 'Font lacks'));
-    }
-    if (key.startsWith('Верх первой строки')) {
-      return preserveSpace(raw, key.replace('Верх первой строки выходит за верхнее поле на', 'First line is above the top margin by'));
-    }
-    if (key.startsWith('Сетка не помещается')) {
-      return preserveSpace(raw, key.replace('Сетка не помещается в поле: нужно', 'The grid does not fit: need'));
-    }
-    if (key.startsWith('Стартовая строка')) {
-      return preserveSpace(raw, key.replace('Стартовая строка', 'Start line'));
-    }
-    m = key.match(/^до (\d+) строк$/);
-    if (m) return preserveSpace(raw, `up to ${m[1]} lines`);
-    m = key.match(/^до (\d+) строк · рекоменд\. шаг ([\d.,]+) мм · низ ([\d.,]+) мм$/);
-    if (m) return preserveSpace(raw, `up to ${m[1]} lines · suggested pitch ${m[2]} mm · bottom ${m[3]} mm`);
-    m = key.match(/^рекоменд\. шаг ([\d.,]+) мм$/);
-    if (m) return preserveSpace(raw, `suggested pitch ${m[1]} mm`);
-    m = key.match(/^низ ([\d.,]+) мм$/);
-    if (m) return preserveSpace(raw, `bottom ${m[1]} mm`);
-    m = key.match(/^Шаг подогнан: ([\d.,]+) мм$/);
-    if (m) return preserveSpace(raw, `Pitch fitted: ${m[1]} mm`);
-    m = key.match(/^(.+) зн\.$/);
-    if (m) return preserveSpace(raw, `${m[1]} chars`);
-    m = key.match(/^(\d+) стр\.$/);
-    if (m) return preserveSpace(raw, `${m[1]} pages`);
-    m = key.match(/^(\d+) глифов · (\d+) вариантов$/);
-    if (m) return preserveSpace(raw, `${m[1]} glyphs · ${m[2]} variants`);
-    m = key.match(/^(\d+) глифов · без вариантов$/);
-    if (m) return preserveSpace(raw, `${m[1]} glyphs · no variants`);
-    m = key.match(/^(\d+) подъёмов$/);
-    if (m) return preserveSpace(raw, `${m[1]} lifts`);
-    m = key.match(/^(\d+) знаков · (\d+) подъёмов · ([\d.,]+) м линии$/);
-    if (m) return preserveSpace(raw, `${m[1]} chars · ${m[2]} lifts · ${m[3]} m of line`);
+The installer places the app in `%LOCALAPPDATA%\Programs\Handwrite-plot`, so
+its data directory is writable. Documents, custom fonts and generated pages are
+stored next to the app in `resources\Handwrite-server\data`.
 
-    if (key.includes('Сервер не отвечает')) return preserveSpace(raw, 'The server is not responding. Start Handwrite-plot again.');
-    if (key === 'Загружаю шрифт…') return preserveSpace(raw, 'Uploading font…');
-    if (key === 'Открыт демонстрационный документ') return preserveSpace(raw, 'Demo document opened');
-    if (key === 'Настройки сброшены') return preserveSpace(raw, 'Settings reset');
-    if (key === 'Готово') return preserveSpace(raw, 'Done');
-    if (key === 'Ошибка') return preserveSpace(raw, 'Error');
-    if (key === 'Готовлю…') return preserveSpace(raw, 'Preparing…');
-    if (key === 'Скачать ZIP') return preserveSpace(raw, 'Download ZIP');
-    if (key === 'Скачать архив') return preserveSpace(raw, 'Download archive');
-    if (key === 'Общий PDF') return preserveSpace(raw, 'Combined PDF');
-    if (key === 'Все файлы') return preserveSpace(raw, 'All files');
-    if (key === 'Нет файлов.') return preserveSpace(raw, 'No files.');
-    if (key === 'Загрузите документ, чтобы увидеть раскладку') return preserveSpace(raw, 'Load a document to see the layout');
-    if (key === 'документ не загружен') return preserveSpace(raw, 'no document loaded');
+## Features
 
-    // Units inside otherwise dynamic metadata such as "37,1 КБ".
-    if (/\b(?:КБ|МБ|зн\.|стр\.|мин|ч)\b/.test(key)) {
-      return preserveSpace(raw, key
-        .replace(/\bКБ\b/g, 'KB')
-        .replace(/\bМБ\b/g, 'MB')
-        .replace(/\bзн\./g, 'chars')
-        .replace(/\bстр\./g, 'pages')
-        .replace(/\bмин\b/g, 'min')
-        .replace(/\bч\b/g, 'h'));
-    }
-    return raw;
-  }
+- **Documents** — choose a DOCX/PDF, drag and drop it, or paste a file with
+  **Ctrl+V** (up to 32 MB).
+- **Sheet** — A4, A5, Letter, 203×282 or custom size; orientation, margins,
+  frame and printed ruling lines.
+- **Ruling** — line count, pitch, x-height, first baseline, automatic pitch and
+  an optional blank offset at the top of the first page.
+- **Handwriting** — four bundled SVG fonts plus custom font upload; jitter,
+  slant, letter/word spacing, joins, glyph variants, paragraphs, hyphenation
+  and alignment.
+- **Line filling** — each line is tracked by fractions of a millimetre so it
+  reaches the right margin; the last paragraph line is not stretched.
+- **Headings** — separate H1/H2+ bold switch and blank lines before/after.
+- **Source bold** — optionally ignore bold runs from the DOCX so they do not
+  become a double plotter stroke.
+- **Plotter** — XY/Z feeds, pen up/down positions, X/Y inversion, page
+  rotation ±90° for all/odd/even/custom pages, return to X0 Y0.
+- **G92 origin** — the current pen position becomes the work origin; offsets
+  are not added to every point.
+- **Controller axis command** — a firmware command in the G-code header; the
+  X/Y formula inversion is disabled while it is set.
+- **Preview** — physical 96 dpi scale, manual zoom and fit-to-window.
+- **Interface language** — Russian/English switch in the top bar. The source
+  HTML stays Russian; the English locale is applied on the client side.
+- **English documentation** — this README; Russian version: [README.ru.md](README.ru.md).
 
-  function translateTextNode(node) {
-    const raw = node.nodeValue;
-    if (!raw || !/[А-Яа-яЁё]/.test(raw)) return;
-    const next = translateText(raw);
-    if (next !== raw) node.nodeValue = next;
-  }
+### Latin and Cyrillic
 
-  function translateAttrs(el) {
-    for (const name of ['placeholder', 'title', 'aria-label']) {
-      const raw = el.getAttribute && el.getAttribute(name);
-      if (!raw || !/[А-Яа-яЁё]/.test(raw)) continue;
-      const key = raw.trim();
-      if (EN_ATTRS[key]) el.setAttribute(name, EN_ATTRS[key]);
-    }
-  }
+All bundled handwriting fonts can render both scripts. Fonts that only contain
+Cyrillic (Zahar, Dima) receive missing Latin glyphs from the bundled Nikita4
+font; the Latin-only technical HersheySans font receives missing Cyrillic
+glyphs the same way.
 
-  function translateTree(root) {
-    if (!root) return;
-    if (root.nodeType === Node.TEXT_NODE) {
-      translateTextNode(root);
-      return;
-    }
-    if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-    let node = walker.nextNode();
-    while (node) {
-      if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
-      else translateAttrs(node);
-      node = walker.nextNode();
-    }
-  }
+Hyphenation has an **auto** mode: Cyrillic words use the Russian pyphen
+dictionary and Latin words use the English one, so mixed-language documents are
+split correctly.
 
-  function applySpecial() {
-    if (LANG !== 'en') return;
-    const help = document.querySelector('#helpModal .help-body');
-    if (help) {
-      if (helpOriginal === null) helpOriginal = help.innerHTML;
-      help.innerHTML = HELP_EN;
-    }
-    const title = document.querySelector('title');
-    if (title) title.textContent = EN[title.textContent.trim()] || title.textContent;
-  }
+## Run from source
 
-  function updateLangButton() {
-    const btn = document.getElementById('btnLang');
-    if (!btn) return;
-    btn.textContent = LANG === 'en' ? 'RU' : 'EN';
-    btn.title = LANG === 'en' ? 'Русский интерфейс' : 'English interface';
-    btn.setAttribute('aria-label', btn.title);
-  }
+Requires Python 3.12 x64, Node.js 20+ and npm.
 
-  function init() {
-    document.documentElement.lang = LANG;
-    applySpecial();
-    if (LANG === 'en') translateTree(document.body);
-    updateLangButton();
-    const btn = document.getElementById('btnLang');
-    if (btn) {
-      btn.addEventListener('click', () => {
-        try { localStorage.setItem('pero.lang', LANG === 'en' ? 'ru' : 'en'); } catch (_) {}
-        location.reload();
-      });
-    }
-    if (LANG === 'en') {
-      const observer = new MutationObserver(records => {
-        for (const record of records) {
-          if (record.type === 'characterData') translateTextNode(record.target);
-          else if (record.type === 'childList') {
-            for (const node of record.addedNodes) translateTree(node);
-          }
-        }
-      });
-      observer.observe(document.body, {childList: true, subtree: true, characterData: true});
-    }
-  }
+```powershell
+pip install -r requirements.txt -r requirements-build.txt
+npm.cmd --prefix electron install
+.\build.ps1
+```
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
+`build.ps1` builds the Python sidecar, the Electron app, the portable ZIP and
+the installer (when Inno Setup is installed).
+
+For a plain local server without Electron:
+
+```powershell
+.\run.ps1
+```
+
+The app opens at `http://127.0.0.1:8765`.
+
+## Tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+The suite covers SVG font parsing, sheet bounds, page transforms, return-to-home,
+headings, first-page offset, hyphenation, capital spacing, bold handling, line
+filling, Latin font fallback and G-code generation.
+
+## Structure
+
+```
+Handwrite-plot/
+  server.py              HTTP server, uploads, jobs, downloads
+  engine.py              fonts, layout, SVG and G-code
+  web/                   interface
+  assets/fonts/          bundled single-line SVG fonts
+  assets/app.ico         application icon
+  vendor/pyphen/         bundled hyphenation dictionaries
+  samples/               demo DOCX
+  electron/              Electron shell: main.js, preload.js, package.json
+  Handwrite-server.spec  PyInstaller spec for the Python sidecar
+  packaging/             Inno Setup script
+  build.ps1              EXE, portable ZIP and installer build
+  tests/                 engine unit tests
+```
+
+## Publishing on GitHub
+
+Source files belong in the repository; large portable ZIP and setup EXE belong
+in **Releases**. Git does not accept a file over 100 MB; one release asset can
+be up to 2 GB.
+
+```powershell
+git init
+git add .
+git status   # data/, release/, dist*/, node_modules/ must not be listed
+git commit -m "Handwrite-plot 1.0.0"
+git branch -M main
+git remote add origin https://github.com/YOUR_NAME/handwrite-plot.git
+git push -u origin main
+```
+
+Create a release:
+
+```powershell
+gh release create v1.0.0 .\Handwrite-plot-portable.zip `
+  .\installer\Handwrite-plot-1.0.0-setup.exe `
+  .\Handwrite-plot-source.zip `
+  --title "Handwrite-plot 1.0.0" --notes "First release"
+```
+
+Without Git/GitHub CLI: create a repository on github.com, upload the contents
+of the unpacked `Handwrite-plot-source.zip` via **Add file → Upload files**, then
+use **Releases → Draft a new release** and attach the ZIP and installer.
+
+## Licenses
+
+- Project code — **AGPL-3.0**, see [LICENSE](LICENSE).
+- **PyMuPDF** — AGPL-3.0 or a commercial Artifex license.
+- **python-docx** — MIT.
+- **lxml** — BSD-3-Clause.
+- **pyphen** — GPL/LGPL/MPL tri-license.
+- **Electron/Chromium/Node.js** — MIT and BSD-style licenses.
+- Fonts in `assets/fonts` — check the origin of each font.
+
+See [THIRD_PARTY.md](THIRD_PARTY.md) for details.
