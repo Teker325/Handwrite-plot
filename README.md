@@ -1,58 +1,71 @@
 # Handwrite-plot
 
-Локальное приложение для превращения DOCX/PDF в рукописные листы для перьевого
-плоттера. Настройки листа, сетки, почерка и G-code меняются в одном окне;
-предпросмотр обновляется сразу; на выходе — SVG, G-code, PDF и ZIP.
+A local Windows application that turns DOCX/PDF files into handwritten pages
+for a pen plotter. Page format, ruled grid, handwriting style and G-code are
+configured in one window; the preview updates instantly; the output is SVG,
+G-code, PDF and ZIP.
 
-Приложение работает на Windows 11 x64 в отдельном окне Electron. Внутри
-запускается локальный Python-сервер; браузер и адресная строка не нужны.
+Handwrite-plot runs as a standalone Electron window. A local Python server is
+started inside the app, so no browser tab or address bar is involved.
 
-![Интерфейс Handwrite-plot](docs/screenshot.png)
+![Handwrite-plot interface](docs/screenshot.png)
 
 ## AI assistance
 
-Проект разработан с существенной помощью ИИ-ассистента. Человек-автор проверял,
-редактировал, тестировал код и отвечает за проект и сборки. Подробности —
-в [AI.md](AI.md).
+The project was developed with substantial assistance from an AI coding
+assistant. The human maintainer reviewed, edited, tested and is responsible for
+the code and releases. See [AI.md](AI.md) for details.
 
-## Готовые сборки
+Russian documentation: [README.ru.md](README.ru.md).
 
-- `Handwrite-plot-portable.zip` — распаковать и запустить `Handwrite-plot.exe`.
-- `Handwrite-plot-1.0.0-setup.exe` — установщик.
-- `Handwrite-plot-source.zip` — исходники одним архивом.
+## Downloads
 
-В установщике приложение ставится в
-`%LOCALAPPDATA%\Programs\Handwrite-plot`, поэтому папка данных доступна для
-записи. Все документы, шрифты и готовые листы лежат рядом с программой:
-`resources\Handwrite-server\data`.
+- `Handwrite-plot-portable.zip` — unpack and run `Handwrite-plot.exe`.
+- `Handwrite-plot-1.0.0-setup.exe` — Windows installer.
+- `Handwrite-plot-source.zip` — the complete source archive.
 
-## Возможности
+The installer places the app in `%LOCALAPPDATA%\Programs\Handwrite-plot`, so
+its data directory is writable. Documents, custom fonts and generated pages are
+stored next to the app in `resources\Handwrite-server\data`.
 
-- **Документ** — DOCX/PDF кнопкой, перетаскиванием или вставкой из буфера
-  через **Ctrl+V** (до 32 МБ).
-- **Лист** — A4, A5, Letter, 203×282 или свои размеры; ориентация, поля,
-  рамка и печать линий строк.
-- **Строки** — количество, шаг, высота строчных, первая базовая линия,
-  автоподбор шага и старт текста с выбранной строки первой страницы.
-- **Почерк** — четыре готовых шрифта и загрузка своего SVG-шрифта; разброс
-  посадки, наклон, межбуквенные интервалы, пробелы, связки, варианты букв,
-  абзацы, переносы и выравнивание.
-- **Заполнение строк** — строка растягивается на доли миллиметра по буквам и
-  пробелам и доходит до правого края; последняя строка абзаца не растягивается.
-- **Заголовки** — отдельное утолщение H1/H2+, пустые строки до и после.
-- **Жирный текст из документа** — можно не превращать жирные фрагменты DOCX в
-  двойной штрих плоттера.
-- **Плоттер** — скорости XY/Z, положения пера, инверсия X/Y, поворот листа
-  на ±90° для всех/чётных/нечётных/выбранных страниц, возврат в X0 Y0.
-- **G92** — текущее положение пера становится нулём, смещение не прибавляется
-  к каждой точке.
-- **Смена оси на контроллере** — команда прошивки в начале G-code; инверсия
-  X/Y формулой при этом отключается.
-- **Предпросмотр** — физический масштаб, ручной процент и «Вписать».
+## Features
 
-## Запуск из исходников
+- **Documents** — choose a DOCX/PDF, drag and drop it, or paste a file with
+  **Ctrl+V** (up to 32 MB).
+- **Sheet** — A4, A5, Letter, 203×282 or custom size; orientation, margins,
+  frame and printed ruling lines.
+- **Ruling** — line count, pitch, x-height, first baseline, automatic pitch and
+  an optional blank offset at the top of the first page.
+- **Handwriting** — four bundled SVG fonts plus custom font upload; jitter,
+  slant, letter/word spacing, joins, glyph variants, paragraphs, hyphenation
+  and alignment.
+- **Line filling** — each line is tracked by fractions of a millimetre so it
+  reaches the right margin; the last paragraph line is not stretched.
+- **Headings** — separate H1/H2+ bold switch and blank lines before/after.
+- **Source bold** — optionally ignore bold runs from the DOCX so they do not
+  become a double plotter stroke.
+- **Plotter** — XY/Z feeds, pen up/down positions, X/Y inversion, page
+  rotation ±90° for all/odd/even/custom pages, return to X0 Y0.
+- **G92 origin** — the current pen position becomes the work origin; offsets
+  are not added to every point.
+- **Controller axis command** — a firmware command in the G-code header; the
+  X/Y formula inversion is disabled while it is set.
+- **Preview** — physical 96 dpi scale, manual zoom and fit-to-window.
 
-Нужны Python 3.12 x64, Node.js 20+ и npm.
+### Latin and Cyrillic
+
+All bundled handwriting fonts can render both scripts. Fonts that only contain
+Cyrillic (Zahar, Dima) receive missing Latin glyphs from the bundled Nikita4
+font; the Latin-only technical HersheySans font receives missing Cyrillic
+glyphs the same way.
+
+Hyphenation has an **auto** mode: Cyrillic words use the Russian pyphen
+dictionary and Latin words use the English one, so mixed-language documents are
+split correctly.
+
+## Run from source
+
+Requires Python 3.12 x64, Node.js 20+ and npm.
 
 ```powershell
 pip install -r requirements.txt -r requirements-build.txt
@@ -60,82 +73,82 @@ npm.cmd --prefix electron install
 .\build.ps1
 ```
 
-`build.ps1` собирает Python-sidecar, Electron-приложение, portable ZIP и
-установщик (если установлен Inno Setup).
+`build.ps1` builds the Python sidecar, the Electron app, the portable ZIP and
+the installer (when Inno Setup is installed).
 
-Для обычного локального сервера без Electron:
+For a plain local server without Electron:
 
 ```powershell
 .\run.ps1
 ```
 
-Приложение откроется на `http://127.0.0.1:8765`.
+The app opens at `http://127.0.0.1:8765`.
 
-## Проверки
+## Tests
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-23 теста: разбор SVG-шрифта, границы листа, трансформации страниц, возврат в
-ноль, заголовки, первая страница, переносы, межбуквенные интервалы, жирный
-текст и строка G-code.
+The suite covers SVG font parsing, sheet bounds, page transforms, return-to-home,
+headings, first-page offset, hyphenation, capital spacing, bold handling, line
+filling, Latin font fallback and G-code generation.
 
-## Структура
+## Structure
 
 ```
 Handwrite-plot/
-  server.py          HTTP-сервер, загрузка, задания, выдача файлов
-  engine.py          шрифты, раскладка, SVG и G-code
-  web/               интерфейс
-  assets/fonts/      готовые однолинейные SVG-шрифты
-  assets/app.ico     иконка приложения
-  vendor/pyphen/     встроенные словари переносов
-  samples/           демонстрационный DOCX
-  electron/          оболочка Electron: main.js, preload.js, package.json
-  Handwrite-server.spec  сборка Python-сервера для Electron
-  packaging/         скрипт Inno Setup
-  build.ps1          сборка EXE, portable ZIP и установщика
-  tests/             unit-тесты движка
+  server.py              HTTP server, uploads, jobs, downloads
+  engine.py              fonts, layout, SVG and G-code
+  web/                   interface
+  assets/fonts/          bundled single-line SVG fonts
+  assets/app.ico         application icon
+  vendor/pyphen/         bundled hyphenation dictionaries
+  samples/               demo DOCX
+  electron/              Electron shell: main.js, preload.js, package.json
+  Handwrite-server.spec  PyInstaller spec for the Python sidecar
+  packaging/             Inno Setup script
+  build.ps1              EXE, portable ZIP and installer build
+  tests/                 engine unit tests
 ```
 
-## Публикация на GitHub
+## Publishing on GitHub
 
-Исходники коммитятся в обычный репозиторий, а готовые ZIP и установщик
-прикладываются к **Releases**. Git не примет файл больше 100 МБ; лимит одного
-ассета релиза — 2 ГБ.
+Source files belong in the repository; large portable ZIP and setup EXE belong
+in **Releases**. Git does not accept a file over 100 MB; one release asset can
+be up to 2 GB.
 
 ```powershell
 git init
 git add .
-git status   # не должно быть data/, release/, dist*/, node_modules/
+git status   # data/, release/, dist*/, node_modules/ must not be listed
 git commit -m "Handwrite-plot 1.0.0"
 git branch -M main
-git remote add origin https://github.com/ВАШ_НИК/handwrite-plot.git
+git remote add origin https://github.com/YOUR_NAME/handwrite-plot.git
 git push -u origin main
 ```
 
-Релиз:
+Create a release:
 
 ```powershell
 gh release create v1.0.0 .\Handwrite-plot-portable.zip `
   .\installer\Handwrite-plot-1.0.0-setup.exe `
   .\Handwrite-plot-source.zip `
-  --title "Handwrite-plot 1.0.0" --notes "Первая версия"
+  --title "Handwrite-plot 1.0.0" --notes "First release"
 ```
 
-Без Git и GitHub CLI: создайте репозиторий на github.com, загрузите содержимое
-распакованного `Handwrite-plot-source.zip` через **Add file → Upload files**,
-затем создайте **Releases → Draft a new release** и приложите ZIP и установщик.
+Without Git/GitHub CLI: create a repository on github.com, upload the contents
+of the unpacked `Handwrite-plot-source.zip` via **Add file → Upload files**, then
+use **Releases → Draft a new release** and attach the ZIP and installer.
 
-## Лицензии
+## Licenses
 
-- Код проекта — **AGPL-3.0**, см. [LICENSE](LICENSE).
-- **PyMuPDF** — AGPL-3.0 или коммерческая лицензия Artifex.
+- Project code — **AGPL-3.0**, see [LICENSE](LICENSE).
+- **PyMuPDF** — AGPL-3.0 or a commercial Artifex license.
 - **python-docx** — MIT.
 - **lxml** — BSD-3-Clause.
-- **pyphen** — GPL/LGPL/MPL (tri-license).
-- **Electron/Chromium/Node.js** — MIT и BSD-подобные лицензии.
-- Шрифты в `assets/fonts` — см. происхождение конкретного шрифта.
+- **pyphen** — GPL/LGPL/MPL tri-license.
+- **Electron/Chromium/Node.js** — MIT and BSD-style licenses.
+- Fonts in `assets/fonts` — check the origin of each font.
 
-Подробнее — в [THIRD_PARTY.md](THIRD_PARTY.md).
+See [THIRD_PARTY.md](THIRD_PARTY.md) for details.

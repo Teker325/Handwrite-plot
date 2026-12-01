@@ -31,6 +31,7 @@
     </div>
 
     <div class="top-actions">
+      <button class="icon-btn lang-btn" id="btnLang" title="English interface" aria-label="English interface">EN</button>
       <button class="icon-btn" id="btnHelp" title="Как это работает" aria-label="Помощь">
         <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.9.6c0 1.7-2.5 1.9-2.5 3.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="currentColor"/></svg>
       </button>
@@ -272,6 +273,7 @@
           <div class="switch-row">
             <label class="switch"><input type="checkbox" data-key="hyphenate"><span class="switch-track"></span><span class="switch-text">Переносить слова</span></label>
             <select data-key="language" class="select-small">
+              <option value="auto">авто (ru/en)</option>
               <option value="ru">русский</option>
               <option value="en">english</option>
             </select>
@@ -629,6 +631,7 @@
   </div>
 </div>
 
+<script src="/static/i18n.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

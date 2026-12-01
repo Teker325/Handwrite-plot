@@ -16,7 +16,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(ROOT, "..", ".pylibs")))
 import engine  # noqa: E402
 
 DOC = os.path.join(ROOT, "samples", "demo.docx")
-FONT = os.path.join(ROOT, "assets", "fonts", "Nikita4.svg")
+FONT_DIR = os.path.join(ROOT, "assets", "fonts")
+FONT = os.path.join(FONT_DIR, "Nikita4.svg")
 
 
 def svg_bounds(svg):
@@ -47,6 +48,21 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(font.stats()["has_latin"])
         # A stray M/L subpath used to become a ghost dot at every glyph start.
         self.assertEqual(sum(len(g.dots) for g in font.glyphs.values()), 0)
+
+    def test_latin_fallback_for_cyrillic_font(self):
+        font = engine.Font(os.path.join(FONT_DIR, "Zahar.svg"))
+        self.assertTrue(font.has_latin)
+        self.assertIn("A", font.glyphs)
+        self.assertIn("z", font.glyphs)
+        tech = engine.Font(os.path.join(FONT_DIR, "HersheySans.svg"))
+        self.assertTrue(tech.has_cyrillic)
+        self.assertIn("А", tech.glyphs)
+
+    def test_auto_hyphenation_by_script(self):
+        hyphen = engine.Hyphenator("auto")
+        self.assertTrue(hyphen.splits("internationalization"))
+        self.assertTrue(hyphen.splits("княжество"))
+        self.assertFalse(engine.Hyphenator("en").splits("княжество"))
 
     def test_path_parser_keeps_subpath_together(self):
         strokes, dots = engine.parse_svg_path("M 1 1 L 2 2 L 3 3 M 10 10 L 11 11")

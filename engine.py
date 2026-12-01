@@ -113,7 +113,7 @@ class Config:
     variants: bool = True
     smart_spacing: bool = True
     hyphenate: bool = True
-    language: str = "ru"
+    language: str = "auto"
     align: str = "left"
     fill_lines: bool = True           # telescope body lines to the right margin
     # plotter
@@ -180,7 +180,7 @@ class Config:
         cfg.variants = _bool(d.get("variants"), True)
         cfg.smart_spacing = _bool(d.get("smart_spacing"), True)
         cfg.hyphenate = _bool(d.get("hyphenate"), True)
-        cfg.language = d.get("language") if d.get("language") in ("ru", "en") else "ru"
+        cfg.language = d.get("language") if d.get("language") in ("ru", "en", "auto") else "auto"
         cfg.align = d.get("align") if d.get("align") in ("left", "center", "right") else "left"
         cfg.fill_lines = _bool(d.get("fill_lines"), True)
         cfg.feed_xy = _int(d.get("feed_xy"), 5000, 100, 30000)
@@ -613,7 +613,7 @@ class Glyph:
 
 
 class Font:
-    def __init__(self, path: str, tighten: bool = True):
+    def __init__(self, path: str, tighten: bool = True, fallback: str | None = None):
         self.path = path
         self.smart_spacing = tighten
         try:
@@ -647,6 +647,22 @@ class Font:
             self.glyphs[u] = Glyph(u, strokes, dots, adv)
         if not self.glyphs:
             raise EngineError("SVG-шрифт не содержит глифов с атрибутом unicode.")
+
+        # Handwriting fonts are often Cyrillic-only (Zahar, Dima) or Latin-only
+        # (HersheySans). Fill any missing script from the bundled Nikita4 font
+        # so mixed Russian/English text never turns into missing glyphs.
+        fallback = fallback or os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "assets", "fonts", "Nikita4.svg"
+        )
+        if fallback and os.path.abspath(fallback) != os.path.abspath(path) and os.path.isfile(fallback):
+            try:
+                extra = Font(fallback, tighten=False, fallback="")
+                for ch, glyph in extra.glyphs.items():
+                    if ch not in self.glyphs:
+                        self.glyphs[ch] = glyph
+            except Exception:
+                pass
+
         if tighten:
             self._tighten()
         self._x_units = self._measure_x_height()
@@ -1037,16 +1053,36 @@ def apply_document_options(blocks: list[Block], cfg: Config) -> list[Block]:
 
 class Hyphenator:
     def __init__(self, lang="ru"):
+        self.lang = lang
         self.dic = None
+        self.dics: dict[str, object] = {}
         self.error = None
-        if lang not in ("ru", "en"):
+        if lang not in ("ru", "en", "auto"):
             return
         try:
             import pyphen
-            self.dic = pyphen.Pyphen(lang="ru_RU" if lang == "ru" else "en_US")
+            for code in (("ru", "en") if lang == "auto" else (lang,)):
+                try:
+                    self.dics[code] = pyphen.Pyphen(
+                        lang="ru_RU" if code == "ru" else "en_US"
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    self.error = str(exc)
+            self.dic = self.dics.get(lang) or next(iter(self.dics.values()), None)
         except Exception as exc:  # noqa: BLE001
             self.error = str(exc)
             self.dic = None
+
+    def _dic_for(self, core: str):
+        if not self.dics:
+            return None
+        if self.lang in ("ru", "en"):
+            return self.dics.get(self.lang)
+        if re.search(r"[А-Яа-яЁё]", core):
+            return self.dics.get("ru")
+        if re.search(r"[A-Za-z]", core):
+            return self.dics.get("en")
+        return None
 
     def split(self, word: str):
         variants = self.splits(word)
@@ -1059,7 +1095,7 @@ class Hyphenator:
         only inserts the hyphen before the tail, so ``слово,`` becomes
         ``сло-`` / ``во,`` and not ``сло-,`` / ``во``.
         """
-        if self.dic is None or len(word) < 6:
+        if len(word) < 6:
             return []
         m = re.fullmatch(
             r"([^0-9A-Za-zА-Яа-яЁё]*)([0-9A-Za-zА-Яа-яЁё]+)([^0-9A-Za-zА-Яа-яЁё]*)",
@@ -1070,7 +1106,10 @@ class Hyphenator:
         prefix, core, suffix = m.groups()
         if not re.fullmatch(r"[A-Za-zА-Яа-яЁё]+", core) or len(core) < 6:
             return []
-        parts = self.dic.inserted(core).split("-")
+        dic = self._dic_for(core)
+        if dic is None:
+            return []
+        parts = dic.inserted(core).split("-")
         variants = []
         for i in range(1, len(parts)):
             head, tail = "".join(parts[:i]), "".join(parts[i:])

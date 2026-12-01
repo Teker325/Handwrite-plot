@@ -17,7 +17,7 @@ const CONFIG_DEFAULTS = {
   indent: 0, para_gap: 0, heading_scale: 1.0, bold_strength: 0.18,
   heading_bold: true, bold_text: false, h1_before: 0, h1_after: 0, h2_before: 0, h2_after: 0,
   connect: true, connect_capitals: false, variants: true, smart_spacing: true,
-  hyphenate: true, language: 'ru', align: 'left', fill_lines: true,
+  hyphenate: true, language: 'auto', align: 'left', fill_lines: true,
   feed_xy: 5000, feed_z: 8000, pen_down: 5, pen_up: 0,
   y_flip: false, flip_x: false, rotate: 0,
   transform_scope: 'all', transform_pages: '',
