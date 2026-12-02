@@ -586,8 +586,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/health":
                 return self.send_json({"ok": True, "app": "PERO", "time": now()})
             if path == "/api/fonts":
-                return self.send_json({"ok": True, "fonts": list_fonts(), "default": "nikita4"})
-            m = re.match(r"^/api/fonts/([a-f0-9]{32}|nikita4|zahar|dima|hershey)/specimen\.svg$", path)
+                return self.send_json({"ok": True, "fonts": list_fonts(), "default": "czizh"})
+            m = re.match(r"^/api/fonts/([a-zA-Z0-9_-]+)/specimen\.svg$", path)
             if m:
                 return self.serve_specimen(m.group(1))
             m = re.match(r"^/api/docs/([a-f0-9]{32})$", path)
@@ -747,7 +747,7 @@ class Handler(BaseHTTPRequestHandler):
     def api_preview(self):
         data = self.read_json_body()
         doc_id = str(data.get("doc_id") or "")
-        font_id = str(data.get("font_id") or "nikita4")
+        font_id = str(data.get("font_id") or "czizh")
         if not ID_RE.match(doc_id):
             raise engine.EngineError("Сначала загрузите документ.")
         src = None
@@ -787,7 +787,7 @@ class Handler(BaseHTTPRequestHandler):
     def api_generate(self):
         data = self.read_json_body()
         doc_id = str(data.get("doc_id") or "")
-        font_id = str(data.get("font_id") or "nikita4")
+        font_id = str(data.get("font_id") or "czizh")
         if not ID_RE.match(doc_id) or not doc_meta(doc_id):
             raise engine.EngineError("Сначала загрузите документ.")
         if not font_path(font_id):
