@@ -186,13 +186,34 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(a["svg"], b["svg"])
         self.assertNotEqual(a["gcode"], b["gcode"])
         self.assertEqual(b["transform"]["label"], "X↔ · Y↕ · G-code")
-        self.assertIn("orientation: x-invert y-invert", b["gcode"])
+        self.assertIn("orientation: x-mirror y-mirror", b["gcode"])
         ga = re.search(r"G0 X([-\d.]+) Y([-\d.]+)", a["gcode"])
         gb = re.search(r"G0 X([-\d.]+) Y([-\d.]+)", b["gcode"])
         ax, ay = float(ga.group(1)), float(ga.group(2))
         bx, by = float(gb.group(1)), float(gb.group(2))
         self.assertAlmostEqual(bx, 210.0 - ax, places=3)
         self.assertAlmostEqual(by, 297.0 - ay, places=3)
+
+    def test_axis_direction_inversion(self):
+        tf = engine.PageTransform(210, 297, flip_x=True, flip_y=True,
+                                  invert_mode="direction")
+        self.assertEqual(tf.plot_point(10, 5), (-10, -5))
+        self.assertEqual(tf.label, "X− · Y− · G-code")
+        self.assertEqual(tf.label_ascii, "x-neg y-neg")
+        mirror = engine.PageTransform(210, 297, flip_x=True, flip_y=True)
+        self.assertEqual(mirror.plot_point(10, 5), (200, 292))
+
+    def test_direction_inversion_without_g92(self):
+        cfg = engine.Config.from_dict({
+            "flip_x": True, "y_flip": True, "invert_mode": "direction",
+            "origin_g92": False, "frame": False,
+        })
+        page = engine.render_page(engine.prepare(DOC, FONT, cfg), 1)
+        self.assertNotIn("G92", page["gcode"])
+        self.assertIn("; invert_mode=direction", page["gcode"])
+        gx0, gx1, gy0, gy1 = gcode_bounds(page["gcode"])
+        self.assertLess(gx0, 0)
+        self.assertLess(gy0, 0)
 
     def test_transform_corner_mapping(self):
         tf = engine.PageTransform(210, 297, rotate=90)

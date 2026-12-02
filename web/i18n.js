@@ -106,14 +106,19 @@
     'Инвертировать X': 'Invert X',
     'Инвертировать Y': 'Invert Y',
     'Поворот листа': 'Sheet rotation',
+    'Режим инверсии': 'Inversion mode',
+    'Зеркально, в пределах листа': 'Mirror within the sheet',
+    'Направление, минус X/Y': 'Direction, minus X/Y',
+    'без преобразования': 'no transform',
+    'страница без преобразования': 'page without transform',
     'Применять к': 'Apply to',
     'всем страницам': 'all pages',
     'нечётным': 'odd pages',
     'чётным': 'even pages',
     'выбранным': 'selected pages',
     'Страницы': 'Pages',
-    'Инверсия X/Y формулой меняет только G-code. «Начало координат через G92» переносит ноль в текущее положение пера, а «Смена оси на контроллере» отправляет команду прошивке и отключает формулу. Поворот меняет сам лист и PDF. Сначала инверсия, затем поворот; 90° — по часовой. Нумерация страниц с 1-й.':
-      'Formula X/Y inversion changes only G-code. “G92 work origin” makes the current pen position zero, and “Controller axis command” sends a firmware command and disables the formula. Rotation changes the sheet and PDF. Inversion is applied before rotation; 90° is clockwise. Pages are numbered from 1.',
+    'Инверсия X/Y меняет только G-code. «Зеркально» отражает содержимое листа: X = ширина − x. «Направление» меняет знак координат: X = −x, Y = −y — это полная смена направления осей, G92 для неё не нужен. G92 только переносит ноль в текущее положение пера и сам ось не инвертирует. Сначала инверсия, затем поворот; 90° — по часовой. Нумерация страниц с 1-й.':
+      'X/Y inversion changes only G-code. “Mirror” reflects the sheet content: X = width − x. “Direction” negates coordinates: X = −x, Y = −y — a full axis direction change that does not need G92. G92 only makes the current pen position zero; it does not invert an axis. Inversion is applied before rotation; 90° is clockwise. Pages are numbered from 1.',
     'Скорости и перо': 'Feeds and pen',
     'Скорость XY, мм/мин': 'XY feed, mm/min',
     'Скорость Z, мм/мин': 'Z feed, mm/min',
@@ -121,7 +126,9 @@
     'Перо поднято, Z': 'Pen up, Z',
     'Смещение X, мм': 'X offset, mm',
     'Смещение Y, мм': 'Y offset, mm',
-    'Начало координат через G92': 'G92 work origin',
+    'Начало координат через G92 (необязательно)': 'G92 work origin (optional)',
+    'G92 только делает текущее положение пера нулём; ось он не инвертирует. Для инверсии направления выберите режим «Направление» выше и оставьте G92 выключенным.':
+      'G92 only makes the current pen position zero; it does not invert an axis. To invert the direction, choose “Direction” above and leave G92 off.',
     'G92 делает текущее положение пера нулём, а смещение не прибавляется к каждой точке. Перед запуском поставьте перо в начало листа. G92 сдвигает ноль, но не меняет направление оси.':
       'G92 makes the current pen position zero and the offset is not added to every point. Put the pen at the sheet origin before starting. G92 shifts the zero but does not change the axis direction.',
     'Смена оси на контроллере, команда': 'Controller axis command',
@@ -136,8 +143,8 @@
     'Упрощение, мм': 'Simplify, mm',
     'Толщина пера в SVG, мм': 'Pen width in SVG, mm',
     'Проверьте перед запуском': 'Check before plotting',
-    'Ноль координат — левый верхний угол листа. Инверсии X/Y компенсируют направление осей в G-code. У повёрнутых страниц ширина и высота меняются местами — проверьте поле плоттера.':
-      'The origin is the top-left corner of the sheet. X/Y inversion compensates the axis direction in G-code. Rotated pages swap width and height; check the plotter field.',
+    'Ноль координат — левый верхний угол листа. «Зеркально» оставляет рисунок внутри листа (X = ширина − x), «Направление» отправляет отрицательные координаты (X = −x, Y = −y) и работает без G92. У повёрнутых страниц ширина и высота меняются местами — проверьте поле плоттера.':
+      'The origin is the top-left corner of the sheet. “Mirror” keeps the drawing inside the sheet (X = width − x); “Direction” sends negative coordinates (X = −x, Y = −y) and works without G92. Rotated pages swap width and height; check the plotter field.',
     'Папка данных': 'Data folder',
     'Сбросить настройки': 'Reset settings',
     'Предпросмотр': 'Preview',
@@ -212,7 +219,7 @@
     <p><b>3. Handwriting.</b> Pick a bundled font or upload your own single-line SVG font. Joins, glyph variants and position jitter make the text look alive.</p>
     <p><b>Headings.</b> H1/H2+ bold can be switched off. Blank lines before and after headings are configured separately.</p>
     <p><b>Scale.</b> 100% is the physical sheet size at 96 dpi. Enter a zoom percentage manually or use “Fit”, which uses the smaller of the available width and height.</p>
-    <p><b>4. Plotter.</b> Check axis direction and feeds. X/Y inversion changes only G-code; rotation changes the sheet and PDF. “G92 work origin” makes the current pen position zero. “Controller axis command” sends a firmware command and disables the formula. “Return to X0 Y0” brings the pen back after each sheet. Z=0 is pen up, Z=5 is pen down unless your machine is inverted.</p>
+    <p><b>4. Plotter.</b> Check axis direction and feeds. X and Y are inverted independently: “Mirror” reflects inside the sheet (X = width − x); “Direction” sends negative coordinates (X = −x, Y = −y) and does not need G92. G92 only makes the current pen position zero; it does not invert an axis. Sheet rotation ±90° is applied after inversion. The plotter can return to X0 Y0 after each sheet. In G-code Z=0 is pen up and Z=5 is pen down unless your machine is inverted.</p>
     <p class="muted">Everything runs locally. Stop the app with the power button in the top-right corner.</p>
   `;
 

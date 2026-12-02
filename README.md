@@ -44,10 +44,14 @@ stored next to the app in `resources\Handwrite-server\data`.
 - **Headings** — separate H1/H2+ bold switch and blank lines before/after.
 - **Source bold** — optionally ignore bold runs from the DOCX so they do not
   become a double plotter stroke.
-- **Plotter** — XY/Z feeds, pen up/down positions, X/Y inversion, page
-  rotation ±90° for all/odd/even/custom pages, return to X0 Y0.
-- **G92 origin** — the current pen position becomes the work origin; offsets
-  are not added to every point.
+- **Plotter** — XY/Z feeds, pen up/down positions, page rotation ±90° for
+  all/odd/even/custom pages, return to X0 Y0.
+- **Axis inversion** — X and Y can be inverted independently in two modes:
+  **Mirror** keeps the drawing inside the sheet (`X = width − x`) and
+  **Direction** sends negative coordinates (`X = −x`, `Y = −y`) for a true
+  axis-direction change. Direction mode does not need G92.
+- **G92 origin (optional)** — makes the current pen position the work origin.
+  It only shifts zero; it does not invert an axis. Off by default.
 - **Controller axis command** — a firmware command in the G-code header; the
   X/Y formula inversion is disabled while it is set.
 - **Preview** — physical 96 dpi scale, manual zoom and fit-to-window.

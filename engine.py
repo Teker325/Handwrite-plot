@@ -123,12 +123,13 @@ class Config:
     pen_up: float = 0.0
     y_flip: bool = False
     flip_x: bool = False
+    invert_mode: str = "mirror"    # mirror or direction (negative coordinates)
     rotate: int = 0                  # 0, 90 (CW), -90 (CCW)
     transform_scope: str = "all"     # all, odd, even, custom
     transform_pages: str = ""        # "1-3,5" for custom
     origin_x: float = 0.0
     origin_y: float = 0.0
-    origin_g92: bool = True         # set the work origin with G92
+    origin_g92: bool = False        # optional: make the current pen position zero
     axis_command: str = ""           # firmware command, e.g. GRBL $3=3
     return_home: bool = True        # G0 X0 Y0 after each sheet
     optimize: bool = True
@@ -189,6 +190,8 @@ class Config:
         cfg.pen_up = _num(d.get("pen_up"), 0, -50, 50)
         cfg.y_flip = _bool(d.get("y_flip"), False)
         cfg.flip_x = _bool(d.get("flip_x"), False)
+        mode = str(d.get("invert_mode") or "mirror")
+        cfg.invert_mode = mode if mode in ("mirror", "direction") else "mirror"
         rot = _int(d.get("rotate"), 0, -90, 90)
         cfg.rotate = rot if rot in (-90, 0, 90) else 0
         scope = str(d.get("transform_scope") or "all")
@@ -196,7 +199,7 @@ class Config:
         cfg.transform_pages = str(d.get("transform_pages") or "")[:200]
         cfg.origin_x = _num(d.get("origin_x"), 0, -500, 500)
         cfg.origin_y = _num(d.get("origin_y"), 0, -500, 500)
-        cfg.origin_g92 = _bool(d.get("origin_g92"), True)
+        cfg.origin_g92 = _bool(d.get("origin_g92"), False)
         command = str(d.get("axis_command") or "").replace("\r", " ").replace("\n", " ")
         cfg.axis_command = command.strip()[:200]
         cfg.return_home = _bool(d.get("return_home"), True)
@@ -230,6 +233,7 @@ class PageTransform:
     rotate: int = 0
     flip_x: bool = False
     flip_y: bool = False
+    invert_mode: str = "mirror"
     in_scope: bool = True
 
     @property
@@ -265,9 +269,9 @@ class PageTransform:
         """Axis compensation, then rotation - the G-code coordinates."""
         if self.in_scope:
             if self.flip_x:
-                x = self.page_w - x
+                x = -x if self.invert_mode == "direction" else self.page_w - x
             if self.flip_y:
-                y = self.page_h - y
+                y = -y if self.invert_mode == "direction" else self.page_h - y
         return self.art_point(x, y)
 
     def map_art(self, paths):
@@ -282,9 +286,9 @@ class PageTransform:
             return "без преобразования"
         parts = []
         if self.flip_x:
-            parts.append("X↔")
+            parts.append("X−" if self.invert_mode == "direction" else "X↔")
         if self.flip_y:
-            parts.append("Y↕")
+            parts.append("Y−" if self.invert_mode == "direction" else "Y↕")
         r = self.effective_rotate
         if r == 90:
             parts.append("90° ↻")
@@ -302,9 +306,9 @@ class PageTransform:
             return "none"
         parts = []
         if self.flip_x:
-            parts.append("x-invert")
+            parts.append("x-neg" if self.invert_mode == "direction" else "x-mirror")
         if self.flip_y:
-            parts.append("y-invert")
+            parts.append("y-neg" if self.invert_mode == "direction" else "y-mirror")
         r = self.effective_rotate
         if r == 90:
             parts.append("rot90cw")
@@ -319,6 +323,7 @@ class PageTransform:
             "rotate": self.effective_rotate,
             "flip_x": bool(self.flip_x and self.in_scope),
             "flip_y": bool(self.flip_y and self.in_scope),
+            "invert_mode": self.invert_mode,
             "canvas_w": self.canvas_w,
             "canvas_h": self.canvas_h,
             "label": self.label,
@@ -367,6 +372,7 @@ def page_transform(cfg: Config, page_no: int) -> PageTransform:
         rotate=cfg.rotate,
         flip_x=cfg.flip_x and not cfg.axis_command,
         flip_y=cfg.y_flip and not cfg.axis_command,
+        invert_mode=cfg.invert_mode,
         in_scope=in_scope,
     )
 
@@ -1569,6 +1575,7 @@ def gcode_page(paths, cfg: Config, page_no=1, transform: PageTransform | None = 
         f"; page {page_no}; canvas {tf.canvas_w:.1f} x {tf.canvas_h:.1f} mm",
         f"; orientation: {tf.label_ascii}; origin={cfg.origin_x:.2f},{cfg.origin_y:.2f}",
         f"; origin_mode={'g92' if cfg.origin_g92 else 'offset'}",
+        f"; invert_mode={tf.invert_mode}",
         f"; return_home={'yes' if cfg.return_home else 'no'}",
     ]
     if cfg.axis_command:

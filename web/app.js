@@ -19,9 +19,9 @@ const CONFIG_DEFAULTS = {
   connect: true, connect_capitals: false, variants: true, smart_spacing: true,
   hyphenate: true, language: 'auto', align: 'left', fill_lines: true,
   feed_xy: 5000, feed_z: 8000, pen_down: 5, pen_up: 0,
-  y_flip: false, flip_x: false, rotate: 0,
+  y_flip: false, flip_x: false, invert_mode: 'mirror', rotate: 0,
   transform_scope: 'all', transform_pages: '',
-  origin_x: 0, origin_y: 0, origin_g92: true, axis_command: '', return_home: true,
+  origin_x: 0, origin_y: 0, origin_g92: false, axis_command: '', return_home: true,
   optimize: true, bridge: 0.45, line_width: 0.35, simplify_mm: 0.06,
   skip_title: false, title_marker: '^\\s*1\\.\\s', indent_numbered: false,
   include_tables: true
