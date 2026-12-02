@@ -17,7 +17,7 @@ import engine  # noqa: E402
 
 DOC = os.path.join(ROOT, "samples", "demo.docx")
 FONT_DIR = os.path.join(ROOT, "assets", "fonts")
-FONT = os.path.join(FONT_DIR, "Nikita4.svg")
+FONT = os.path.join(FONT_DIR, "Czizh Pen.svg")
 
 
 def svg_bounds(svg):
@@ -49,14 +49,17 @@ class EngineTests(unittest.TestCase):
         # A stray M/L subpath used to become a ghost dot at every glyph start.
         self.assertEqual(sum(len(g.dots) for g in font.glyphs.values()), 0)
 
-    def test_latin_fallback_for_cyrillic_font(self):
-        font = engine.Font(os.path.join(FONT_DIR, "Zahar.svg"))
-        self.assertTrue(font.has_latin)
-        self.assertIn("A", font.glyphs)
-        self.assertIn("z", font.glyphs)
+    def test_bundled_font_scripts(self):
+        czizh = engine.Font(FONT)
+        self.assertTrue(czizh.has_latin)
+        self.assertTrue(czizh.has_cyrillic)
+        self.assertIn("A", czizh.glyphs)
+        self.assertIn("А", czizh.glyphs)
         tech = engine.Font(os.path.join(FONT_DIR, "HersheySans.svg"))
-        self.assertTrue(tech.has_cyrillic)
-        self.assertIn("А", tech.glyphs)
+        self.assertTrue(tech.has_latin)
+        self.assertFalse(tech.has_cyrillic)
+        self.assertIn("A", tech.glyphs)
+        self.assertNotIn("А", tech.glyphs)
 
     def test_auto_hyphenation_by_script(self):
         hyphen = engine.Hyphenator("auto")

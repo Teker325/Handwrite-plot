@@ -654,12 +654,8 @@ class Font:
         if not self.glyphs:
             raise EngineError("SVG-шрифт не содержит глифов с атрибутом unicode.")
 
-        # Handwriting fonts are often Cyrillic-only (Zahar, Dima) or Latin-only
-        # (HersheySans). Fill any missing script from the bundled Nikita4 font
-        # so mixed Russian/English text never turns into missing glyphs.
-        fallback = fallback or os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "assets", "fonts", "Nikita4.svg"
-        )
+        # A fallback font can be supplied explicitly by a caller. There is no
+        # implicit fallback: HersheySans must stay Latin-only in the release.
         if fallback and os.path.abspath(fallback) != os.path.abspath(path) and os.path.isfile(fallback):
             try:
                 extra = Font(fallback, tighten=False, fallback="")

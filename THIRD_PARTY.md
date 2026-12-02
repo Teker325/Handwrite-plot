@@ -12,5 +12,9 @@ Handwrite-plot bundles the following components when packaged as an EXE:
   The bundled dictionaries keep their original licenses.
 - **Electron** — MIT; the packaged runtime includes Chromium and Node.js with
   their own BSD-style licenses.
-- **Fonts in `assets/fonts`** — supplied by the author of the handwriting
-  samples; check their provenance before redistributing.
+- **Fonts in `assets/fonts`**:
+  - **Czizh Pen** — by Dimitri Antonov (2023), converted from `Czizh Body.ttf`
+    to a single-line SVG font by the project author. Bundled at the project
+    author's request; see `assets/fonts/` provenance before redistributing.
+  - **Hershey Sans** — generated from the Hershey fonts; used as a technical
+    Latin-only single-line font.

@@ -37,7 +37,7 @@ const PRESETS = [
 const state = {
   doc: null,
   fonts: [],
-  fontId: localStorage.getItem('pero.font') || 'nikita4',
+  fontId: localStorage.getItem('pero.font') || 'czizh',
   config: { ...CONFIG_DEFAULTS },
   formats: { svg: true, gcode: true, pdf: true, zip: true },
   page: 1,
@@ -543,7 +543,7 @@ function showEmpty() {
 function resetAll() {
   state.config = { ...CONFIG_DEFAULTS };
   state.formats = { svg: true, gcode: true, pdf: true, zip: true };
-  state.fontId = 'nikita4';
+  state.fontId = 'czizh';
   state.page = 1;
   state.zoomPct = null;
   $$('[data-format]').forEach(el => { el.checked = true; });

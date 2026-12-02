@@ -36,7 +36,7 @@ stored next to the app in `resources\Handwrite-server\data`.
   frame and printed ruling lines.
 - **Ruling** — line count, pitch, x-height, first baseline, automatic pitch and
   an optional blank offset at the top of the first page.
-- **Handwriting** — four bundled SVG fonts plus custom font upload; jitter,
+- **Handwriting** — two bundled SVG fonts plus custom font upload; jitter,
   slant, letter/word spacing, joins, glyph variants, paragraphs, hyphenation
   and alignment.
 - **Line filling** — each line is tracked by fractions of a millimetre so it
@@ -59,12 +59,16 @@ stored next to the app in `resources\Handwrite-server\data`.
   HTML stays Russian; the English locale is applied on the client side.
 - **English documentation** — this README; Russian version: [README.ru.md](README.ru.md).
 
-### Latin and Cyrillic
+### Fonts
 
-All bundled handwriting fonts can render both scripts. Fonts that only contain
-Cyrillic (Zahar, Dima) receive missing Latin glyphs from the bundled Nikita4
-font; the Latin-only technical HersheySans font receives missing Cyrillic
-glyphs the same way.
+The release includes two fonts:
+
+- **Czizh Pen** — handwritten single-line font with Latin, Cyrillic, digits,
+  punctuation and glyph variants.
+- **Hershey Sans** — technical single-line font for Latin and digits. It is
+  deliberately **Latin-only**; Cyrillic is not added to it.
+
+Custom SVG fonts can be uploaded for other scripts or styles.
 
 Hyphenation has an **auto** mode: Cyrillic words use the Russian pyphen
 dictionary and Latin words use the English one, so mixed-language documents are
