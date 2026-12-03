@@ -5,6 +5,8 @@ electron/node_modules/
 build/
 build-server/
 release/
+release-personal/
+personal/
 dist/
 dist-electron/
 dist-server/
@@ -17,9 +19,12 @@ __pycache__/
 *.log
 boot.log
 installer-release.iss
+installer-personal.iss
 Handwrite-plot-portable.zip
 Handwrite-plot-*-portable.zip
+Handwrite-plot-personal-*-portable.zip
 Handwrite-plot-source.zip
 Handwrite-plot-*-source.zip
+Handwrite-plot-personal-*-source.zip
 .DS_Store
 Thumbs.db
