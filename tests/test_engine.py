@@ -197,7 +197,24 @@ class EngineTests(unittest.TestCase):
         self.assertAlmostEqual(bx, 210.0 - ax, places=3)
         self.assertAlmostEqual(by, 297.0 - ay, places=3)
 
-    def test_axis_direction_inversion(self):
+    def test_short_line_is_not_justified(self):
+        font = engine.Font(FONT)
+        cfg = engine.Config.from_dict({
+            "page_w": 155, "page_h": 202, "margin_l": 5, "margin_r": 5,
+            "margin_t": 3, "margin_b": 3, "lines": 20, "pitch": 10,
+            "x_height": 3, "jitter": 0, "fill_lines": True,
+        })
+        text = "привет"
+
+        def positions(fill):
+            lay = engine.Layout(font, cfg)
+            lay.lines = [{"y": 10, "runs": []}]
+            lay._emit_line(text, 10, 3, False, "left", False, fill)
+            return [round(r["x"], 4) for r in lay.lines[-1]["runs"]]
+
+        self.assertEqual(positions(False), positions(True))
+
+
         tf = engine.PageTransform(210, 297, flip_x=True, flip_y=True,
                                   invert_mode="direction")
         self.assertEqual(tf.plot_point(10, 5), (-10, -5))
@@ -326,13 +343,13 @@ class EngineTests(unittest.TestCase):
     def test_fill_lines_tracking(self):
         font = engine.Font(FONT)
         cfg = engine.Config.from_dict({
-            "page_w": 100, "page_h": 140, "margin_l": 5, "margin_r": 5,
+            "page_w": 100, "page_h": 140, "margin_l": 10, "margin_r": 10,
             "margin_t": 5, "margin_b": 5, "lines": 10, "pitch": 8,
             "x_height": 4, "jitter": 0, "fill_lines": True,
         })
         layout = engine.Layout(font, cfg)
         layout._next_line()
-        layout._emit_line("а б", 10, 1.0, False, "left", True, True)
+        layout._emit_line("а б а б а б а б а б", 10, 1.0, False, "left", True, True)
         runs = layout.lines[0]["runs"]
         gap = runs[1]["x"] - runs[0]["x"] - font.advance("а", layout.s, 1.0, cfg)
         natural = font.advance(" ", layout.s, 1.0, cfg)

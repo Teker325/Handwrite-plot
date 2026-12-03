@@ -1232,10 +1232,16 @@ class Layout:
             residual = target - width
             # Stretch/condense the whole line, not only word spaces: a few
             # hundredths of a millimetre per letter are invisible, while a
-            # 10 mm hole at the right edge is not. Hyphenated lines are always
-            # pulled to the edge; ordinary body lines when fill_lines is on.
-            if fill or text.endswith("-") or residual < 0:
+            # 10 mm hole at the right edge is not. Do not justify a genuinely
+            # short line (manual break, short paragraph fragment): spreading
+            # its few letters across the full width looks like a mistake.
+            justify = (fill or text.endswith("-")) and width >= target * 0.90
+            if justify or residual < 0:
                 tracking = residual / (len(text) - 1)
+                # A safety cap for unusually short lines; normal body lines
+                # need far less than this.
+                if tracking > 0.55:
+                    tracking = 0.55
         if align == "center":
             x = cfg.margin_l + (self.text_w - width) / 2
         elif align == "right":

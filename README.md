@@ -40,7 +40,8 @@ stored next to the app in `resources\Handwrite-server\data`.
   slant, letter/word spacing, joins, glyph variants, paragraphs, hyphenation
   and alignment.
 - **Line filling** — each line is tracked by fractions of a millimetre so it
-  reaches the right margin; the last paragraph line is not stretched.
+  reaches the right margin; the last paragraph line is not stretched. Genuinely
+  short lines stay ragged instead of spreading a few letters across the page.
 - **Headings** — separate H1/H2+ bold switch and blank lines before/after.
 - **Source bold** — optionally ignore bold runs from the DOCX so they do not
   become a double plotter stroke.
