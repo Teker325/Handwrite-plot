@@ -21,11 +21,11 @@ Russian documentation: [README.ru.md](README.ru.md).
 ## Editions
 
 The repository contains the **GitHub edition**: it ships only **Czizh Pen** and
-**Hershey Sans**. The author's private handwriting fonts (Nikita 4, Zahar, Dima)
-are not committed.
+**Hershey Sans**. The author's private handwriting fonts (Nikita 4, Nikita 5,
+Zahar, Dima) are not committed.
 
 The **personal edition** is assembled locally by `build-personal.ps1`. It seeds
-those three fonts into the portable `data/fonts` folder and produces separate
+those four fonts into the portable `data/fonts` folder and produces separate
 portable and installer files. Personal fonts live in `personal/fonts`, which is
 excluded by `.gitignore`.
 
