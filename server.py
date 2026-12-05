@@ -171,6 +171,31 @@ def font_meta(font_id: str):
     return read_json(meta_path, {}) or {}
 
 
+def validate_variants_payload(obj):
+    """Validate the shape consumed by engine.Font._load_variants."""
+    if not isinstance(obj, dict) or not isinstance(obj.get("chars"), dict):
+        raise engine.EngineError("В JSON вариантов должен быть объект chars.")
+    chars = {}
+    for ch, info in obj["chars"].items():
+        if not isinstance(ch, str) or len(ch) != 1:
+            raise engine.EngineError("Ключ варианта должен быть одним символом.")
+        if not isinstance(info, dict) or not isinstance(info.get("paths"), list):
+            raise engine.EngineError(f"У варианта «{ch}» нет массива paths.")
+        paths = []
+        for d in info["paths"][:40]:
+            if not isinstance(d, str):
+                raise engine.EngineError(f"Путь варианта «{ch}» должен быть строкой.")
+            strokes, _dots = engine.parse_svg_path(d)
+            if not strokes:
+                raise engine.EngineError(f"Путь варианта «{ch}» не содержит штрихов.")
+            paths.append(d)
+        if paths:
+            chars[ch] = {"paths": paths}
+    if not chars:
+        raise engine.EngineError("В файле нет ни одного варианта.")
+    return {"chars": chars}
+
+
 def font_info(font_id: str, with_specimen=True):
     p = font_path(font_id)
     if not p:
@@ -505,7 +530,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header("Cache-Control", "no-store")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
@@ -567,7 +592,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -622,6 +647,20 @@ class Handler(BaseHTTPRequestHandler):
             traceback.print_exc()
             return self.send_error_json(f"Внутренняя ошибка: {exc}", 500)
 
+    def do_DELETE(self):
+        self._body_cache = None
+        try:
+            path = unquote(urlparse(self.path).path)
+            m = re.match(r"^/api/fonts/([a-f0-9]{32})$", path)
+            if m:
+                return self.api_font_delete(m.group(1))
+            return self.send_error_json("Страница не найдена", 404)
+        except engine.EngineError as exc:
+            return self.send_error_json(exc, 400)
+        except Exception as exc:  # noqa: BLE001
+            traceback.print_exc()
+            return self.send_error_json(f"Внутренняя ошибка: {exc}", 500)
+
     def do_POST(self):
         self._body_cache = None
         try:
@@ -636,6 +675,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.api_demo()
             if path == "/api/fonts":
                 return self.api_font_upload()
+            m = re.match(r"^/api/fonts/([a-f0-9]{32})/variants$", path)
+            if m:
+                return self.api_font_variants(m.group(1))
             if path == "/api/preview":
                 return self.api_preview()
             if path == "/api/generate":
@@ -742,6 +784,43 @@ class Handler(BaseHTTPRequestHandler):
             "name": name, "family": font.family, "created": now(),
             **info,
         })
+        return self.send_json({"ok": True, "font": font_info(fid)})
+
+    def api_font_delete(self, fid):
+        if not ID_RE.match(fid or "") or not font_path(fid):
+            raise engine.EngineError("Встроенный шрифт нельзя удалить.")
+        removed = 0
+        for suffix in (".svg", ".json", ".variants.json"):
+            p = path_in(CUSTOM_FONTS, fid + suffix)
+            if p and os.path.exists(p):
+                try:
+                    os.remove(p)
+                    removed += 1
+                except OSError as exc:
+                    raise engine.EngineError(f"Не удалось удалить шрифт: {exc}") from exc
+        if not removed:
+            raise engine.EngineError("Шрифт не найден.")
+        FONT_CACHE.pop(fid, None)
+        return self.send_json({"ok": True, "deleted": fid})
+
+    def api_font_variants(self, fid):
+        if not ID_RE.match(fid or "") or not font_path(fid):
+            raise engine.EngineError("Варианты можно добавлять только своим шрифтам.")
+        data = self.read_json_body()
+        raw = data.get("data") or ""
+        try:
+            blob = base64.b64decode(str(raw).split(",")[-1], validate=True)
+        except Exception as exc:  # noqa: BLE001
+            raise engine.EngineError(f"Не удалось декодировать JSON: {exc}") from exc
+        if len(blob) > 4 * 1024 * 1024:
+            raise engine.EngineError("Файл вариантов больше 4 МБ.")
+        try:
+            obj = json.loads(blob.decode("utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            raise engine.EngineError(f"Некорректный JSON вариантов: {exc}") from exc
+        payload = validate_variants_payload(obj)
+        write_json(os.path.join(CUSTOM_FONTS, fid + ".variants.json"), payload)
+        FONT_CACHE.pop(fid, None)
         return self.send_json({"ok": True, "font": font_info(fid)})
 
     def api_preview(self):

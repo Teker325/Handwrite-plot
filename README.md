@@ -49,7 +49,8 @@ stored next to the app in `resources\Handwrite-server\data`.
   an optional blank offset at the top of the first page.
 - **Handwriting** — two bundled SVG fonts plus custom font upload; jitter,
   slant, letter/word spacing, joins, glyph variants, paragraphs, hyphenation
-  and alignment.
+  and alignment. Custom fonts can be removed from the list, and a variants
+  JSON can be uploaded for an individual custom font.
 - **Line filling** — each line is tracked by fractions of a millimetre so it
   reaches the right margin; the last paragraph line is not stretched. Genuinely
   short lines stay ragged instead of spreading a few letters across the page.

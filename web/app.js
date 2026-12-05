@@ -565,7 +565,7 @@ async function loadFonts() {
     const data = await api('/api/fonts');
     state.fonts = data.fonts || [];
     if (!state.fonts.some(f => f.id === state.fontId)) {
-      state.fontId = state.fonts.some(f => f.id === data.default) ? data.default : (state.fonts[0]?.id || 'nikita4');
+      state.fontId = state.fonts.some(f => f.id === data.default) ? data.default : (state.fonts[0]?.id || 'czizh');
     }
     renderFonts();
     return true;
@@ -579,11 +579,12 @@ function renderFonts() {
   const grid = $('#fontGrid');
   grid.innerHTML = '';
   for (const font of state.fonts) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'font-card' + (font.id === state.fontId ? ' active' : '');
-    btn.dataset.font = font.id;
-    btn.title = font.desc || '';
+    const card = document.createElement('div');
+    card.className = 'font-card' + (font.id === state.fontId ? ' active' : '');
+    card.dataset.font = font.id;
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.title = font.desc || '';
     const preview = document.createElement('div');
     preview.className = 'font-preview';
     const img = document.createElement('img');
@@ -610,9 +611,53 @@ function renderFonts() {
     const check = document.createElement('span');
     check.className = 'font-check';
     check.textContent = '✓';
-    btn.append(preview, info, check);
-    btn.addEventListener('click', () => selectFont(font.id));
-    grid.appendChild(btn);
+    card.append(preview, info, check);
+
+    if (!font.builtin) {
+      card.classList.add('has-actions');
+      const actions = document.createElement('div');
+      actions.className = 'font-actions';
+      const variants = document.createElement('button');
+      variants.type = 'button';
+      variants.className = 'font-action';
+      variants.textContent = 'V';
+      variants.title = 'Добавить варианты';
+      variants.setAttribute('aria-label', 'Добавить варианты');
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'font-action danger';
+      del.textContent = '×';
+      del.title = 'Удалить шрифт';
+      del.setAttribute('aria-label', 'Удалить шрифт');
+      const vinput = document.createElement('input');
+      vinput.type = 'file';
+      vinput.accept = '.json,application/json';
+      vinput.hidden = true;
+      variants.addEventListener('click', e => {
+        e.stopPropagation();
+        vinput.click();
+      });
+      vinput.addEventListener('change', e => {
+        const f = e.target.files?.[0];
+        if (f) uploadVariants(font, f);
+        e.target.value = '';
+      });
+      del.addEventListener('click', e => {
+        e.stopPropagation();
+        deleteFont(font);
+      });
+      actions.append(variants, del);
+      card.append(actions, vinput);
+    }
+
+    card.addEventListener('click', () => selectFont(font.id));
+    card.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectFont(font.id);
+      }
+    });
+    grid.appendChild(card);
   }
   const upload = document.createElement('label');
   upload.className = 'font-upload';
@@ -628,6 +673,44 @@ function renderFonts() {
   });
   upload.appendChild(input);
   grid.appendChild(upload);
+}
+
+async function uploadVariants(font, file) {
+  if (!file.name.toLowerCase().endsWith('.json')) {
+    toast('Нужен JSON-файл вариантов.', 'error');
+    return;
+  }
+  if (file.size > 4 * 1024 * 1024) {
+    toast('Файл вариантов больше 4 МБ.', 'error');
+    return;
+  }
+  toast('Загружаю варианты…');
+  try {
+    const data = await fileToBase64(file);
+    await api(`/api/fonts/${font.id}/variants`, {
+      method: 'POST',
+      body: JSON.stringify({ filename: file.name, data })
+    });
+    await loadFonts();
+    selectFont(font.id);
+    toast(`Варианты для «${font.name}» добавлены`);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function deleteFont(font) {
+  const en = document.documentElement.lang === 'en';
+  const question = en ? `Delete font “${font.name}”?` : `Удалить шрифт «${font.name}»?`;
+  if (!window.confirm(question)) return;
+  try {
+    await api(`/api/fonts/${font.id}`, { method: 'DELETE' });
+    await loadFonts();
+    schedulePreview(30);
+    toast(`Шрифт «${font.name}» удалён`);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
 }
 
 function selectFont(id) {

@@ -107,6 +107,17 @@
     'Инвертировать Y': 'Invert Y',
     'Поворот листа': 'Sheet rotation',
     'Режим инверсии': 'Inversion mode',
+    'Добавить варианты': 'Add variants',
+    'Удалить шрифт': 'Delete font',
+    'Встроенный шрифт нельзя удалить.': 'Built-in fonts cannot be deleted.',
+    'Варианты можно добавлять только своим шрифтам.': 'Variants can only be added to custom fonts.',
+    'Шрифт не найден.': 'Font not found.',
+    'В JSON вариантов должен быть объект chars.': 'The variants JSON must contain a chars object.',
+    'В файле нет ни одного варианта.': 'The file contains no variants.',
+    'Файл вариантов больше 4 МБ.': 'The variants file is larger than 4 MB.',
+    'Загружаю варианты…': 'Uploading variants…',
+    'Нужен JSON-файл вариантов.': 'Choose a variants JSON file.',
+    'Файл вариантов больше 4 МБ.': 'The variants file is larger than 4 MB.',
     'Зеркально, в пределах листа': 'Mirror within the sheet',
     'Направление, минус X/Y': 'Direction, minus X/Y',
     'без преобразования': 'no transform',
@@ -191,6 +202,8 @@
   const EN_ATTRS = {
     'Как это работает': 'How it works',
     'Помощь': 'Help',
+    'Добавить варианты': 'Add variants',
+    'Удалить шрифт': 'Delete font',
     'Открыть папку с данными': 'Open the data folder',
     'Закрыть Handwrite-plot': 'Close Handwrite-plot',
     'Выключить приложение': 'Close the application',
@@ -254,6 +267,12 @@
     let m = key.match(/^Документ «(.*)» загружен$/);
     if (m) return preserveSpace(raw, `Document “${m[1]}” uploaded`);
     m = key.match(/^Шрифт «(.*)» добавлен$/);
+    m2 = key.match(/^Шрифт «(.*)» удалён$/);
+    if (m2) return preserveSpace(raw, `Font “${m2[1]}” deleted`);
+    m2 = key.match(/^Варианты для «(.*)» добавлены$/);
+    if (m2) return preserveSpace(raw, `Variants added for “${m2[1]}”`);
+    m2 = key.match(/^Удалить шрифт «(.*)»\?$/);
+    if (m2) return preserveSpace(raw, `Delete font “${m2[1]}”?`);
     if (m) return preserveSpace(raw, `Font “${m[1]}” added`);
     m = key.match(/^Лист (\d+)$/);
     if (m) return preserveSpace(raw, `Page ${m[1]}`);

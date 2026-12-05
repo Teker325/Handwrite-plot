@@ -342,10 +342,20 @@ input[type="range"]::-moz-range-thumb {
 
 .font-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .font-card {
+  position: relative;
   display: grid; grid-template-columns: 122px minmax(0, 1fr) 22px; align-items: center; gap: 10px;
   border: 1px solid var(--line); background: var(--panel); border-radius: 12px;
-  padding: 8px; text-align: left; color: var(--text); transition: .16s;
+  padding: 8px; text-align: left; color: var(--text); transition: .16s; cursor: pointer;
 }
+.font-card.has-actions { padding-bottom: 30px; }
+.font-actions { position: absolute; right: 7px; bottom: 5px; display: flex; gap: 4px; }
+.font-action {
+  width: 20px; height: 20px; border-radius: 5px; border: 1px solid var(--line);
+  background: rgba(10, 16, 24, .85); color: var(--muted); font: 700 10px/1 var(--font-ui);
+  display: grid; place-items: center; cursor: pointer; padding: 0;
+}
+.font-action:hover { color: var(--accent-2); border-color: rgba(224,164,88,.5); }
+.font-action.danger:hover { color: #ffb3b3; border-color: rgba(240,138,138,.5); }
 .font-card:hover { border-color: #3a4b61; background: var(--panel-2); }
 .font-card.active { border-color: rgba(224,164,88,.65); box-shadow: 0 0 0 2px rgba(224,164,88,.10); }
 .font-preview {
