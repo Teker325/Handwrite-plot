@@ -214,7 +214,22 @@ class EngineTests(unittest.TestCase):
 
         self.assertEqual(positions(False), positions(True))
 
+    def test_letter_er_strokes_are_joined(self):
+        font = engine.Font(FONT)
+        cfg = engine.Config.from_dict({
+            "page_w": 100, "page_h": 60, "margin_l": 5, "margin_r": 5,
+            "margin_t": 5, "margin_b": 5, "x_height": 4, "jitter": 0,
+            "connect": True, "variants": False,
+        })
+        lay = engine.Layout(font, cfg)
+        lay.lines = [{"y": 25, "runs": []}]
+        lay._emit_line("р", 5, 1.0, False, "left", False, False)
+        paths = engine.page_text_paths(font, cfg, lay.s, lay.lines, cfg.x_height)
+        self.assertGreaterEqual(len(paths), 2)
+        for a, b in zip(paths, paths[1:]):
+            self.assertLess(engine._dist(a[-1], b[0]), 0.45)
 
+    def test_axis_direction_inversion(self):
         tf = engine.PageTransform(210, 297, flip_x=True, flip_y=True,
                                   invert_mode="direction")
         self.assertEqual(tf.plot_point(10, 5), (-10, -5))
