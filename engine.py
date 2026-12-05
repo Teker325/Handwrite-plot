@@ -1437,7 +1437,6 @@ def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: 
             prev = run.get("prev")
             can_join = bool(cfg.connect and prev and prev != " "
                             and joinable(prev, ch, cfg.connect_capitals))
-            special = bool(can_join and (ch in ("р", "Р") or prev in ("р", "Р")))
             vidx = None
             if cfg.variants and font.variants and ch in font.variants:
                 n = occ.get(ch, 0)
@@ -1451,31 +1450,17 @@ def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: 
                 continue
 
             link = None
-            if special:
-                # Only joins involving р use the real stroke ends.  All other
-                # joins keep the font's stylistic entry/exit anchors.
-                start_ref = last_end if last_end is not None else (x, y)
-                ordered = order_strokes(gp, start_ref)
-                if not ordered:
-                    last_end = None
-                    continue
-                actual_start = ordered[0][0]
-                actual_end = ordered[-1][-1]
-                if can_join and last_end is not None:
-                    link = connector(last_end, actual_start, xh_mm, 6)
-            else:
-                if can_join:
-                    a = font.anchor_mm(prev, run["prev_x"], run["prev_y"],
-                                       s * (run.get("prev_size") or size), False, cfg)
-                    b = font.anchor_mm(ch, x, y, gs, True, cfg)
-                    link = connector(a, b, xh_mm, 6) or None
-                start_ref = link[-1] if link else (x, y)
-                ordered = order_strokes(gp, start_ref)
-                if not ordered:
-                    last_end = None
-                    continue
-                actual_start = ordered[0][0]
-                actual_end = ordered[-1][-1]
+            if can_join:
+                a = font.anchor_mm(prev, run["prev_x"], run["prev_y"],
+                                   s * (run.get("prev_size") or size), False, cfg)
+                b = font.anchor_mm(ch, x, y, gs, True, cfg)
+                link = connector(a, b, xh_mm, 6) or None
+            start_ref = link[-1] if link else (x, y)
+            ordered = order_strokes(gp, start_ref)
+            if not ordered:
+                last_end = None
+                continue
+            actual_end = ordered[-1][-1]
 
             if link:
                 paths.append(link)
