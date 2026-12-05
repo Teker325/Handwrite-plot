@@ -1429,10 +1429,14 @@ def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: 
     paths = []
     occ: dict[str, int] = {}
     for line in page:
+        last_end = None
         for run in line["runs"]:
             ch = run["ch"]
             x, y, size = run["x"], run["y"], run["size"]
             gs = s * size
+            prev = run.get("prev")
+            can_join = bool(cfg.connect and prev and prev != " "
+                            and joinable(prev, ch, cfg.connect_capitals))
             vidx = None
             if cfg.variants and font.variants and ch in font.variants:
                 n = occ.get(ch, 0)
@@ -1441,20 +1445,40 @@ def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: 
             gp = font.place(ch, x, y, gs, vidx, cfg)
             if run["bold"] and cfg.bold_strength > 0:
                 gp = gp + [[(px + cfg.bold_strength, py) for px, py in stroke] for stroke in gp]
+            if not gp:
+                last_end = None
+                continue
+
+            # Order from the real pen position.  Anchor points are useful for
+            # style, but a glyph stroke rarely starts or ends exactly at an
+            # anchor (р is the obvious example).  Linking anchor-to-anchor
+            # leaves the actual stroke end behind, which looks like a broken
+            # letter.  Use the real stroke endpoints for the pen path.
+            start_ref = last_end if can_join and last_end is not None else (x, y)
+            ordered = order_strokes(gp, start_ref)
+            if not ordered:
+                last_end = None
+                continue
+            actual_start = ordered[0][0]
+            actual_end = ordered[-1][-1]
+
             link = None
-            if cfg.connect and run.get("prev") and joinable(run["prev"], ch, cfg.connect_capitals):
-                a = font.anchor_mm(run["prev"], run["prev_x"], run["prev_y"],
-                                   s * (run.get("prev_size") or size), False, cfg)
-                b = font.anchor_mm(ch, x, y, gs, True, cfg)
-                c = connector(a, b, xh_mm, 6)
-                if c:
-                    link = c
+            if can_join and last_end is not None:
+                link = connector(last_end, actual_start, xh_mm, 6)
             if link:
                 paths.append(link)
-                start = link[-1]
-            else:
-                start = (x, y)
-            paths.extend(order_strokes(gp, start))
+            glyph_paths = []
+            prev_end = None
+            for i, stroke in enumerate(ordered):
+                if prev_end is not None and ch in ("р", "Р"):
+                    gap = _dist(prev_end, stroke[0])
+                    if gap <= max(3.0, 0.75 * xh_mm):
+                        glyph_paths.append(connector(prev_end, stroke[0], xh_mm, 4)
+                                           or [prev_end, stroke[0]])
+                glyph_paths.append(stroke)
+                prev_end = stroke[-1]
+            paths.extend(glyph_paths)
+            last_end = actual_end
     return paths
 
 
