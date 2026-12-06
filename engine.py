@@ -932,14 +932,25 @@ def read_docx(path: str, include_tables: bool = True) -> list[Block]:
         if item.__class__.__name__ == "Table":
             if not include_tables:
                 continue
-            for row in item.rows:
-                cells = []
-                for cell in row.cells:
-                    t = " ".join((p.text or "").strip() for p in cell.paragraphs).strip()
-                    if t:
-                        cells.append(t)
-                if cells:
-                    blocks.append(Block("p", " — ".join(cells), size=0.98))
+            # A one-column table is often a callout box with several real
+            # paragraphs (e.g. the lecture questions).  Keep those paragraphs
+            # as separate lines instead of joining the whole cell into one.
+            if len(item.columns) == 1:
+                for row in item.rows:
+                    for cell in row.cells:
+                        for para in cell.paragraphs:
+                            b = _paragraph_block(para)
+                            if b is not None:
+                                blocks.append(b)
+            else:
+                for row in item.rows:
+                    cells = []
+                    for cell in row.cells:
+                        t = " ".join((p.text or "").strip() for p in cell.paragraphs).strip()
+                        if t:
+                            cells.append(t)
+                    if cells:
+                        blocks.append(Block("p", " — ".join(cells), size=0.98))
             prev_kind = "table"
             continue
         b = _paragraph_block(item)

@@ -214,6 +214,25 @@ class EngineTests(unittest.TestCase):
 
         self.assertEqual(positions(False), positions(True))
 
+    def test_one_column_table_keeps_paragraph_breaks(self):
+        import tempfile
+        from docx import Document
+
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "table.docx")
+            doc = Document()
+            table = doc.add_table(rows=1, cols=1)
+            cell = table.rows[0].cells[0]
+            cell.text = "Вопросы лекции:"
+            cell.add_paragraph("1. Первый вопрос.")
+            cell.add_paragraph("2. Второй вопрос.")
+            doc.save(path)
+            blocks = engine.read_docx(path)
+            texts = [b.text for b in blocks]
+            self.assertIn("Вопросы лекции:", texts)
+            self.assertIn("1. Первый вопрос.", texts)
+            self.assertIn("2. Второй вопрос.", texts)
+
     def test_letter_er_strokes_are_joined(self):
         font = engine.Font(FONT)
         cfg = engine.Config.from_dict({
