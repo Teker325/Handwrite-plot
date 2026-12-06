@@ -27,21 +27,35 @@ function freePort() {
   });
 }
 
+function findPython(root) {
+  const candidates = [
+    process.env.HANDWRITE_PYTHON,
+    path.join(root, '.venv', 'Scripts', 'python.exe'),
+    path.join(path.dirname(root), '.venv', 'Scripts', 'python.exe'),
+    path.join(os.homedir(), '.dsh', 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'python', 'python.exe'),
+  ].filter(Boolean);
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return 'python';
+}
+
 function serverCommand() {
   const packaged = path.join(process.resourcesPath, 'Handwrite-server', 'Handwrite-server.exe');
-  if (fs.existsSync(packaged)) {
+  if (app.isPackaged && fs.existsSync(packaged)) {
     return { cmd: packaged, cwd: path.dirname(packaged), data: path.join(path.dirname(packaged), 'data') };
   }
-  const source = path.join(__dirname, '..', 'dist-server', 'Handwrite-server', 'Handwrite-server.exe');
-  if (fs.existsSync(source)) {
+  const root = path.join(__dirname, '..');
+  const source = path.join(root, 'dist-server', 'Handwrite-server', 'Handwrite-server.exe');
+  if (process.env.HANDWRITE_USE_DIST === '1' && fs.existsSync(source)) {
     return { cmd: source, cwd: path.dirname(source), data: path.join(path.dirname(source), 'data') };
   }
-  const py = process.env.HANDWRITE_PYTHON || 'python';
+  const py = findPython(root);
   return {
     cmd: py,
-    args: [path.join(__dirname, '..', 'server.py')],
-    cwd: path.join(__dirname, '..'),
-    data: path.join(__dirname, '..', 'data'),
+    args: [path.join(root, 'server.py')],
+    cwd: root,
+    data: path.join(root, 'data'),
   };
 }
 
@@ -58,25 +72,43 @@ async function waitHealth(port, timeoutMs = 30000) {
 }
 
 async function startServer() {
-  const port = await freePort();
   const info = serverCommand();
-  serverData = info.data;
+  serverData = process.env.HANDWRITE_DATA || info.data;
   fs.mkdirSync(serverData, { recursive: true });
-  const args = [...(info.args || []), '--port', String(port)];
-  server = spawn(info.cmd, args, {
-    cwd: info.cwd,
-    windowsHide: true,
-    stdio: 'ignore',
-  });
-  server.on('exit', (code) => {
-    if (!quitting && code !== 0) {
-      dialog.showErrorBox(APP_NAME, `Сервер завершился с кодом ${code}.`);
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const port = await freePort();
+    let earlyExit = null;
+    const args = [...(info.args || []), '--port', String(port), '--strict-port'];
+    const child = spawn(info.cmd, args, {
+      cwd: info.cwd,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', HANDWRITE_DATA: serverData },
+      windowsHide: true,
+      stdio: 'ignore',
+    });
+    child.once('exit', (code) => {
+      earlyExit = code;
+      if (server === child && !quitting && code !== 0) {
+        dialog.showErrorBox(APP_NAME, `Сервер завершился с кодом ${code}.`);
+      }
+    });
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline && earlyExit === null) {
+      try {
+        const r = await fetch(`http://127.0.0.1:${port}/api/health`);
+        if (r.ok) {
+          const body = await r.json().catch(() => null);
+          if (body && body.app === 'PERO') {
+            server = child;
+            return port;
+          }
+        }
+      } catch (_) { /* server starting */ }
+      await new Promise(r => setTimeout(r, 200));
     }
-  });
-  if (!await waitHealth(port)) {
-    throw new Error('Сервер Handwrite-plot не запустился.');
+    try { child.kill(); } catch (_) {}
+    if (earlyExit !== 3) break;
   }
-  return port;
+  throw new Error('Сервер Handwrite-plot не запустился.');
 }
 
 function stopServer() {

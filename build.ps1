@@ -4,10 +4,16 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $root
 
-$py = "C:\Users\user\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe"
-if (-not (Test-Path $py)) { $py = "python" }
+$pyCandidates = @(@(
+    $env:HANDWRITE_PYTHON,
+    (Join-Path $root ".venv\Scripts\python.exe"),
+    (Join-Path (Split-Path -Parent $root) ".venv\Scripts\python.exe"),
+    (Join-Path $env:USERPROFILE ".dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe")
+) | Where-Object { $_ -and (Test-Path $_) })
+$py = if ($pyCandidates.Count -gt 0) { $pyCandidates[0] } else { "python" }
 $libs = Join-Path (Split-Path -Parent $root) ".pylibs"
 if (Test-Path $libs) { $env:PYTHONPATH = $libs }
+$env:PYTHONIOENCODING = "utf-8"
 Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 
 # 1. Python sidecar -----------------------------------------------------------
@@ -46,12 +52,30 @@ $appDir = Join-Path $root "dist-electron\Handwrite-plot-win32-x64"
 # 3. Portable ZIP ------------------------------------------------------------
 $portable = Join-Path $root "Handwrite-plot-1.0.1-portable.zip"
 if (Test-Path $portable) { Remove-Item $portable -Force }
-Compress-Archive -Path $appDir -DestinationPath $portable -CompressionLevel Optimal
+$tarCmd = Get-Command tar.exe -ErrorAction SilentlyContinue
+if ($tarCmd) {
+    Push-Location (Join-Path $root "dist-electron")
+    try {
+        & tar.exe -a -c -f $portable "Handwrite-plot-win32-x64"
+        if ($LASTEXITCODE -ne 0) { throw "tar failed" }
+    } finally {
+        Pop-Location
+    }
+} else {
+    Compress-Archive -Path $appDir -DestinationPath $portable -CompressionLevel Optimal
+}
 Write-Host "Portable: $portable"
 
 # 4. Installer ---------------------------------------------------------------
-$iscc = "C:\Users\user\AppData\Local\Programs\Inno Setup 6\ISCC.exe"
-if (Test-Path $iscc) {
+$isccCmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+$isccCandidates = @(@(
+    if ($isccCmd) { $isccCmd.Source },
+    (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe"),
+    (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
+    (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe")
+) | Where-Object { $_ -and (Test-Path $_) })
+if ($isccCandidates.Count -gt 0) {
+    $iscc = $isccCandidates[0]
     & $iscc (Join-Path $root "packaging\installer.iss")
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
     Write-Host "Installer: $(Join-Path $root 'installer\Handwrite-plot-1.0.1-setup.exe')"

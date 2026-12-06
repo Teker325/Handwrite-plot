@@ -63,8 +63,15 @@ $iss = $iss -replace 'AppId=\{\{[0-9A-Fa-f-]+\}', 'AppId={{9F2B7C61-7D4E-4A2B-9C
 $issPath = Join-Path $root "packaging\installer-personal.iss"
 $iss | Set-Content $issPath -Encoding utf8
 
-$iscc = "C:\Users\user\AppData\Local\Programs\Inno Setup 6\ISCC.exe"
-if (Test-Path $iscc) {
+$isccCmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+$isccCandidates = @(@(
+    if ($isccCmd) { $isccCmd.Source },
+    (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe"),
+    (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
+    (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe")
+) | Where-Object { $_ -and (Test-Path $_) })
+if ($isccCandidates.Count -gt 0) {
+    $iscc = $isccCandidates[0]
     & $iscc $issPath
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
     Write-Host "Personal installer: $(Join-Path $root "installer\Handwrite-plot-personal-$version-setup.exe")"

@@ -23,7 +23,7 @@ import traceback
 import uuid
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 def _resource_root():
     if getattr(sys, "frozen", False):
@@ -66,6 +66,13 @@ for _d in (UPLOADS, CUSTOM_FONTS, JOBS, CACHE):
     os.makedirs(_d, exist_ok=True)
 
 MAX_BODY = 64 * 1024 * 1024
+# Uploaded documents and finished jobs older than this are removed at start-up.
+# HANDWRITE_KEEP_DAYS=0 keeps everything forever.
+try:
+    KEEP_DAYS = max(0.0, float(os.environ.get("HANDWRITE_KEEP_DAYS", "30")))
+except ValueError:
+    KEEP_DAYS = 30.0
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 ID_RE = re.compile(r"^[a-f0-9]{32}$")
 PAGE_FILE_RE = re.compile(r"^page_\d{1,3}\.(svg|gcode|pdf|png)$")
 JOB_FILE_RE = re.compile(r"^(archive\.zip|all_pages\.pdf|manifest\.json|settings\.json)$")
@@ -167,8 +174,23 @@ def font_path(font_id: str):
 
 
 def font_meta(font_id: str):
+    if not ID_RE.match(font_id or ""):
+        return {}
     meta_path = os.path.join(CUSTOM_FONTS, font_id + ".json")
     return read_json(meta_path, {}) or {}
+
+
+def font_mtime_key(font_id: str, svg_path: str):
+    """Cache key: the SVG and its variants file can change independently."""
+    key = os.path.getmtime(svg_path)
+    vp = os.path.splitext(svg_path)[0] + ".variants.json"
+    if os.path.exists(vp):
+        key = max(key, os.path.getmtime(vp))
+    if ID_RE.match(font_id or ""):
+        mp = os.path.join(CUSTOM_FONTS, font_id + ".json")
+        if os.path.exists(mp):
+            key = max(key, os.path.getmtime(mp))
+    return key
 
 
 def validate_variants_payload(obj):
@@ -185,8 +207,8 @@ def validate_variants_payload(obj):
         for d in info["paths"][:40]:
             if not isinstance(d, str):
                 raise engine.EngineError(f"Путь варианта «{ch}» должен быть строкой.")
-            strokes, _dots = engine.parse_svg_path(d)
-            if not strokes:
+            strokes, dots = engine.parse_svg_path(d)
+            if not strokes and not dots:
                 raise engine.EngineError(f"Путь варианта «{ch}» не содержит штрихов.")
             paths.append(d)
         if paths:
@@ -200,7 +222,7 @@ def font_info(font_id: str, with_specimen=True):
     p = font_path(font_id)
     if not p:
         return None
-    mtime = os.path.getmtime(p)
+    mtime = font_mtime_key(font_id, p)
     with LOCK:
         cached = FONT_CACHE.get(font_id)
         if cached and cached[0] == mtime:
@@ -216,8 +238,8 @@ def font_info(font_id: str, with_specimen=True):
                 "id": font_id,
                 "name": base["name"] if base else (meta.get("name") or font.family),
                 "family": font.family,
-                "desc": base["desc"] if base else "Собственный SVG-шрифт.",
-                "tag": base["tag"] if base else "свой",
+                "desc": base["desc"] if base else (meta.get("desc") or "Собственный SVG-шрифт."),
+                "tag": base["tag"] if base else (meta.get("tag") or "свой"),
                 "builtin": bool(base),
                 **font.stats(),
             }
@@ -306,6 +328,31 @@ def store_document(filename: str, blob: bytes):
 def py_escape(s: str):
     return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             .replace('"', "&quot;"))
+
+
+def prune_old_data(days=None):
+    """Remove uploads and jobs older than KEEP_DAYS (0 = keep forever)."""
+    days = KEEP_DAYS if days is None else days
+    if not days:
+        return 0
+    limit = time.time() - days * 86400
+    removed = 0
+    for base in (UPLOADS, JOBS):
+        try:
+            names = os.listdir(base)
+        except OSError:
+            continue
+        for name in names:
+            if not ID_RE.match(name):
+                continue
+            d = os.path.join(base, name)
+            try:
+                if os.path.isdir(d) and os.path.getmtime(d) < limit:
+                    shutil.rmtree(d, ignore_errors=True)
+                    removed += 1
+            except OSError:
+                pass
+    return removed
 
 
 # --------------------------------------------------------------------- jobs
@@ -528,9 +575,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(blob)))
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+        # No Access-Control-Allow-Origin: the UI is served from the same
+        # origin, and other web pages must not read or change local data.
         self.send_header("Cache-Control", "no-store")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
@@ -555,7 +601,7 @@ class Handler(BaseHTTPRequestHandler):
             ascii_name = re.sub(r"[^A-Za-z0-9_.-]", "_", download_name)
             headers["Content-Disposition"] = (
                 f"attachment; filename=\"{ascii_name}\"; "
-                f"filename*=UTF-8''{unquote(download_name)}"
+                f"filename*=UTF-8''{quote(download_name, safe='')}"
             )
         self.send_bytes(blob, content_type(path), 200, headers)
 
@@ -583,22 +629,59 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001
             raise engine.EngineError(f"Некорректный JSON: {exc}") from exc
 
+    # -- request guard ------------------------------------------------------
+
+    def _local_bound(self):
+        host = (self.server.server_address[0] if self.server else "") or ""
+        return host in LOOPBACK or host.startswith("127.")
+
+    def request_allowed(self, mutating=False):
+        """Block DNS rebinding and cross-site requests from other web pages.
+
+        When the server listens on loopback only, the Host header must be a
+        loopback name.  State-changing requests carrying an Origin header
+        must come from a loopback origin (the app itself).
+        """
+        if self._local_bound():
+            host = (self.headers.get("Host") or "").strip()
+            hostname = urlparse("//" + host).hostname if host else ""
+            if hostname and hostname not in LOOPBACK:
+                return False
+        if mutating:
+            origin = (self.headers.get("Origin") or "").strip()
+            if origin and origin != "null":
+                o = urlparse(origin)
+                if o.hostname not in LOOPBACK:
+                    return False
+                try:
+                    port = o.port or 80
+                except ValueError:
+                    return False
+                if port != self.server.server_address[1]:
+                    return False
+            elif origin == "null":
+                return False
+            site = (self.headers.get("Sec-Fetch-Site") or "").lower()
+            if site in ("cross-site",):
+                return False
+        return True
+
     # -- routing ----------------------------------------------------------
 
     def do_HEAD(self):
         self.do_GET()
 
     def do_OPTIONS(self):
-        self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+        # Cross-origin preflights are never granted.
+        self.send_response(403)
         self.send_header("Content-Length", "0")
         self.end_headers()
 
     def do_GET(self):
         self._body_cache = None
         try:
+            if not self.request_allowed():
+                return self.send_error_json("Запрос отклонён.", 403)
             parsed = urlparse(self.path)
             path = unquote(parsed.path)
             if path == "/":
@@ -650,6 +733,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         self._body_cache = None
         try:
+            self.read_body()
+            if not self.request_allowed(mutating=True):
+                return self.send_error_json("Запрос отклонён.", 403)
             path = unquote(urlparse(self.path).path)
             m = re.match(r"^/api/fonts/([a-f0-9]{32})$", path)
             if m:
@@ -668,6 +754,8 @@ class Handler(BaseHTTPRequestHandler):
             # bytes on a keep-alive connection would corrupt the next request
             # line (the classic "{}POST /api/..." 501).
             self.read_body()
+            if not self.request_allowed(mutating=True):
+                return self.send_error_json("Запрос отклонён.", 403)
             path = unquote(urlparse(self.path).path)
             if path == "/api/upload":
                 return self.api_upload()
@@ -749,9 +837,18 @@ class Handler(BaseHTTPRequestHandler):
         src = os.path.join(SAMPLES, "demo.docx")
         if not os.path.exists(src):
             raise engine.EngineError("Демонстрационный файл не найден.")
+        # Reuse the already uploaded demo instead of copying it on every click.
+        marker = os.path.join(DATA, "demo.json")
+        known = read_json(marker, {}) or {}
+        doc_id = str(known.get("id") or "")
+        if ID_RE.match(doc_id) and known.get("mtime") == os.path.getmtime(src):
+            meta = doc_meta(doc_id)
+            if meta:
+                return self.send_json({"ok": True, "doc": meta})
         with open(src, "rb") as f:
             blob = f.read()
         meta = store_document("Демо - рукописный лист.docx", blob)
+        write_json(marker, {"id": meta["id"], "mtime": os.path.getmtime(src)})
         return self.send_json({"ok": True, "doc": meta})
 
     def api_font_upload(self):
@@ -800,7 +897,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise engine.EngineError(f"Не удалось удалить шрифт: {exc}") from exc
         if not removed:
             raise engine.EngineError("Шрифт не найден.")
-        FONT_CACHE.pop(fid, None)
+        with LOCK:
+            FONT_CACHE.pop(fid, None)
         return self.send_json({"ok": True, "deleted": fid})
 
     def api_font_variants(self, fid):
@@ -820,7 +918,8 @@ class Handler(BaseHTTPRequestHandler):
             raise engine.EngineError(f"Некорректный JSON вариантов: {exc}") from exc
         payload = validate_variants_payload(obj)
         write_json(os.path.join(CUSTOM_FONTS, fid + ".variants.json"), payload)
-        FONT_CACHE.pop(fid, None)
+        with LOCK:
+            FONT_CACHE.pop(fid, None)
         return self.send_json({"ok": True, "font": font_info(fid)})
 
     def api_preview(self):
@@ -924,10 +1023,19 @@ def main():
     ap = argparse.ArgumentParser(description="Handwrite-plot handwriting plotter app")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--strict-port", action="store_true",
+                    help="fail instead of trying the next ports (used by the desktop shell)")
     args = ap.parse_args()
+    try:
+        removed = prune_old_data()
+        if removed:
+            print(f"pruned {removed} old upload/job folders (HANDWRITE_KEEP_DAYS={KEEP_DAYS:g})")
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
     httpd = None
     used_port = args.port
-    for port in range(args.port, args.port + 10):
+    tries = 1 if args.strict_port else 10
+    for port in range(args.port, args.port + tries):
         try:
             httpd = make_server(args.host, port)
             used_port = port
@@ -935,6 +1043,9 @@ def main():
         except OSError as exc:
             print(f"port {port} is busy ({exc}); trying {port + 1}")
     if httpd is None:
+        if args.strict_port:
+            print(f"port {args.port} is busy", flush=True)
+            raise SystemExit(3)
         raise SystemExit("No free port in range %d..%d" % (args.port, args.port + 9))
     httpd.daemon_threads = True
     url = "http://%s:%d" % (args.host, used_port)

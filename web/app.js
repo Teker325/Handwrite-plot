@@ -251,6 +251,13 @@ function bindUI() {
   $$('[data-key]').forEach(el => {
     const ev = (el.type === 'range' || el.type === 'text' || el.type === 'number') ? 'input' : 'change';
     el.addEventListener(ev, () => onField(el));
+    if (el.type === 'number') {
+      el.addEventListener('change', () => {
+        if (!el.value.trim() && el.dataset.key in state.config) {
+          el.value = state.config[el.dataset.key];
+        }
+      });
+    }
     if (el.type === 'range') updateRangeOut(el);
   });
 
@@ -381,7 +388,7 @@ function bindUI() {
     el.checked = Boolean(state.formats[el.dataset.format]);
     el.addEventListener('change', () => {
       state.formats[el.dataset.format] = el.checked;
-      if (!Object.values(state.formats).some(Boolean)) {
+      if (!['svg', 'gcode', 'pdf'].some(k => state.formats[k])) {
         el.checked = true;
         state.formats[el.dataset.format] = true;
         toast('Нужен хотя бы один формат.', 'error');
@@ -412,7 +419,7 @@ function bindUI() {
   $$('[data-close]').forEach(el => el.addEventListener('click', () => closeModal(el.dataset.close)));
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      closeModal('helpModal'); closeModal('resultModal');
+      closeModal('helpModal'); closeModal('resultModal'); closeModal('shutdownModal');
     }
     if (!state.preview || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
     if (e.key === 'ArrowLeft') goPage(-1);
@@ -463,7 +470,9 @@ function onField(el) {
   let v;
   if (el.type === 'checkbox') v = el.checked;
   else if (el.type === 'number' || el.type === 'range') {
-    v = Number(el.value.replace(',', '.'));
+    const raw = el.value.replace(',', '.').trim();
+    if (!raw || raw === '-' || raw === '+' || raw === '.') return;
+    v = Number(raw);
     if (!Number.isFinite(v)) return;
   } else v = el.value;
   state.config[key] = v;
@@ -706,6 +715,7 @@ async function deleteFont(font) {
   try {
     await api(`/api/fonts/${font.id}`, { method: 'DELETE' });
     await loadFonts();
+    saveConfig();
     schedulePreview(30);
     toast(`Шрифт «${font.name}» удалён`);
   } catch (e) {
@@ -1034,7 +1044,7 @@ function goPage(delta) {
 async function generate() {
   if (!state.doc || state.busy) return;
   const formats = { ...state.formats };
-  if (!Object.values(formats).some(Boolean)) {
+  if (!['svg', 'gcode', 'pdf'].some(k => formats[k])) {
     toast('Выберите хотя бы один формат.', 'error');
     return;
   }

@@ -26,6 +26,9 @@ NS = {"s": SVG_NS}
 
 LOWER = set("абвгдежзийклмнопрстуфхцчшщъыьэюяё")
 XHEIGHT_CHARS = "аоеинустшщьыъэюягклмпхчцз"
+# Latin-only fonts (Hershey Sans) have no Cyrillic: measure x-height on the
+# Latin lowercase letters without ascenders/descenders instead of guessing.
+XHEIGHT_CHARS_LATIN = "acemnorsuvwxz"
 DOT_RADIUS_MM = 0.23
 
 
@@ -225,7 +228,7 @@ class PageTransform:
     Axis inversion is a plotter-coordinate compensation: it is applied to
     G-code only, while the SVG/PDF keeps the page upright on paper.  Rotation
     changes the actual sheet orientation (and therefore SVG, PDF and G-code).
-    Order: invert axes, then rotate clockwise/counter-clockwise.
+    Order: rotate clockwise/counter-clockwise, then invert the plotter axes.
     """
 
     page_w: float
@@ -266,13 +269,20 @@ class PageTransform:
         return (x, y)
 
     def plot_point(self, x, y):
-        """Axis compensation, then rotation - the G-code coordinates."""
+        """Rotation, then plotter-axis compensation - the G-code coordinates.
+
+        The inversion compensates the *machine* axes, so it must be applied
+        to the already rotated sheet (canvas_w x canvas_h).  Doing it before
+        the rotation swapped the axes and, in direction mode, produced large
+        positive coordinates (297 + y) far outside the plotter field.
+        """
+        x, y = self.art_point(x, y)
         if self.in_scope:
             if self.flip_x:
-                x = -x if self.invert_mode == "direction" else self.page_w - x
+                x = -x if self.invert_mode == "direction" else self.canvas_w - x
             if self.flip_y:
-                y = -y if self.invert_mode == "direction" else self.page_h - y
-        return self.art_point(x, y)
+                y = -y if self.invert_mode == "direction" else self.canvas_h - y
+        return (x, y)
 
     def map_art(self, paths):
         return [[self.art_point(x, y) for x, y in p] for p in paths]
@@ -623,7 +633,8 @@ class Font:
         self.path = path
         self.smart_spacing = tighten
         try:
-            root = etree.parse(path).getroot()
+            parser = etree.XMLParser(resolve_entities=False, no_network=True)
+            root = etree.parse(path, parser=parser).getroot()
         except Exception as exc:  # noqa: BLE001
             raise EngineError(f"Не удалось прочитать SVG-шрифт: {exc}") from exc
         font = root.find(".//s:font", NS)
@@ -672,6 +683,9 @@ class Font:
         self.max_bottom = min((g.bbox[1] for g in self.glyphs.values() if g.bbox), default=-self.upem * 0.2)
         self._set_anchors()
         self.variants: dict[str, list[list[list[tuple[float, float]]]]] = {}
+        # Dots of each variant (parallel to self.variants); an empty list
+        # means "use the base glyph dots" for variant files without dots.
+        self.variant_dots: dict[str, list[list[tuple[float, float]]]] = {}
         self._load_variants()
 
     def _tighten(self):
@@ -687,14 +701,11 @@ class Font:
                 g.adv = 250.0
 
     def _measure_x_height(self):
-        tops = []
-        for c in XHEIGHT_CHARS:
-            g = self.glyphs.get(c)
-            if g and g.bbox:
-                tops.append(g.bbox[3])
-        if tops:
-            tops.sort()
-            return tops[len(tops) // 2]
+        for chars in (XHEIGHT_CHARS, XHEIGHT_CHARS_LATIN):
+            tops = sorted(g.bbox[3] for g in (self.glyphs.get(c) for c in chars)
+                          if g and g.bbox and g.bbox[3] > 0)
+            if tops:
+                return tops[len(tops) // 2]
         return self.face_x_height or self.upem * 0.3
 
     @property
@@ -736,18 +747,22 @@ class Font:
                 data = json.load(f)
             for ch, info in (data.get("chars") or {}).items():
                 paths = []
+                dots_list = []
                 for d in info.get("paths", []):
                     strokes, dots = parse_svg_path(d)
-                    if strokes:
+                    if strokes or dots:
                         paths.append(strokes)
+                        dots_list.append(dots)
                 if paths and ch in self.glyphs:
                     self.variants[ch] = paths
+                    self.variant_dots[ch] = dots_list
         except Exception:
             self.variants = {}
+            self.variant_dots = {}
 
     @property
     def has_cyrillic(self):
-        return any("А" <= c <= "я" or c == "ё" for c in self.glyphs)
+        return any("А" <= c <= "я" or c in ("ё", "Ё") for c in self.glyphs)
 
     @property
     def has_latin(self):
@@ -828,15 +843,20 @@ class Font:
         if g is None:
             return []
         strokes = g.strokes
+        dots = g.dots
         vs = self.variants.get(ch)
         if vs and variant is not None:
-            strokes = vs[variant % len(vs)]
+            idx = variant % len(vs)
+            strokes = vs[idx]
+            vdots = self.variant_dots.get(ch) or []
+            if idx < len(vdots) and vdots[idx]:
+                dots = vdots[idx]
         out = []
         for stroke in strokes:
             if len(stroke) < 2:
                 continue
             out.append([self._map(p, x, baseline, gs, cfg) for p in stroke])
-        for dot in g.dots:
+        for dot in dots:
             cx, cy = self._map(dot, x, baseline, gs, cfg)
             loop = []
             turns = 2.6
@@ -1183,14 +1203,51 @@ class Layout:
         x = (i * 1103515245 + 12345 + salt * 7919) & 0x7FFFFFFF
         return (x / 0x7FFFFFFF) * 2.0 - 1.0
 
+    def _split_long(self, token: str, limit: float, size: float):
+        """Hard-break a token wider than the text field (URLs, long numbers).
+
+        Without this the token ran past the right margin and could leave the
+        sheet and the plotter field.
+        """
+        parts, cur = [], ""
+        for ch in token:
+            if cur and self.font.measure(cur + ch, self.s, size, self.cfg) > limit:
+                parts.append(cur)
+                cur = ch
+            else:
+                cur += ch
+        if cur:
+            parts.append(cur)
+        return parts
+
     def _wrap(self, text: str, width: float, first_width: float, size: float):
-        tokens = [t for t in re.split(r"(\s+)", text) if t]
+        tokens = []
+        for t in re.split(r"(\s+)", text):
+            if not t:
+                continue
+            if not t.isspace() and self.font.measure(t, self.s, size, self.cfg) > width + 0.01 \
+                    and not (self.cfg.hyphenate and self.hyphen.splits(t)):
+                self.overflow_lines += 1
+                pieces = self._split_long(t, min(width, first_width), size)
+                for i, piece in enumerate(pieces):
+                    if i:
+                        tokens.append("\n")   # forced break, see below
+                    tokens.append(piece)
+            else:
+                tokens.append(t)
         lines = []
         line = ""
         line_w = 0.0
         pending = ""
         first = True
         for token in tokens:
+            if token == "\n":
+                lines.append(line.rstrip())
+                line = ""
+                line_w = 0.0
+                pending = ""
+                first = False
+                continue
             if token.isspace():
                 pending += token
                 continue
@@ -1224,8 +1281,6 @@ class Layout:
                     pending = ""
                     first = False
             else:
-                if not line and ww > limit + 0.01:
-                    self.overflow_lines += 1
                 line += pending + token
                 line_w += sw + ww
                 pending = ""
@@ -1253,6 +1308,11 @@ class Layout:
                 # need far less than this.
                 if tracking > 0.55:
                     tracking = 0.55
+                # Never condense so much that letters run backwards over
+                # each other: at most ~12 % of an average letter.
+                floor = -0.12 * width / len(text)
+                if tracking < floor:
+                    tracking = floor
         if align == "center":
             x = cfg.margin_l + (self.text_w - width) / 2
         elif align == "right":
@@ -1490,6 +1550,18 @@ def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: 
     return paths
 
 
+def page_line_ys(cfg: Config, page: list[dict]):
+    """Baselines of the whole ruled grid, not only the lines used by text.
+
+    The last page is usually only partly filled; ruled lines and preview
+    guides must still cover all cfg.lines lines of the sheet.
+    """
+    if not page:
+        return []
+    first = page[0]["y"]
+    return [first + i * cfg.pitch for i in range(max(cfg.lines, len(page)))]
+
+
 def decoration_paths(cfg: Config, page: list[dict]):
     out = []
     if cfg.frame:
@@ -1498,9 +1570,9 @@ def decoration_paths(cfg: Config, page: list[dict]):
         x1, y1 = cfg.page_w - m, cfg.page_h - m
         out.append([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)])
     if cfg.ruled_lines:
-        for line in page:
-            out.append([(cfg.margin_l, line["y"]),
-                        (cfg.page_w - cfg.margin_r, line["y"])])
+        for y in page_line_ys(cfg, page):
+            out.append([(cfg.margin_l, y),
+                        (cfg.page_w - cfg.margin_r, y)])
     return out
 
 
@@ -1581,9 +1653,9 @@ def svg_page(paths, page, cfg: Config, guides=True, transform: PageTransform | N
         poly = " ".join("%.2f,%.2f" % tf.art_point(x, y) for x, y in corners)
         g.append(f'<polygon points="{poly}" stroke="#b9cce0" '
                  f'stroke-dasharray="2 2" opacity="0.65"/>')
-        for line in page:
-            a = tf.art_point(cfg.margin_l, line["y"])
-            b = tf.art_point(cfg.page_w - cfg.margin_r, line["y"])
+        for y in page_line_ys(cfg, page):
+            a = tf.art_point(cfg.margin_l, y)
+            b = tf.art_point(cfg.page_w - cfg.margin_r, y)
             g.append(f'<line x1="{a[0]:.2f}" y1="{a[1]:.2f}" '
                      f'x2="{b[0]:.2f}" y2="{b[1]:.2f}"/>')
         g.append('</g>')
@@ -1768,7 +1840,7 @@ def prepare(doc_path: str, font_path: str, cfg: Config) -> Prepared:
     elif info["bottom_ink"] > cfg.page_h - cfg.margin_b + 0.5:
         warnings.append(_warn("warn", f"Низ последней строки выходит за нижнее поле на {info['bottom_ink'] - (cfg.page_h - cfg.margin_b):.1f} мм."))
     if info["overflow_lines"]:
-        warnings.append(_warn("warn", f"{info['overflow_lines']} строк длиннее текстового поля - проверьте поля и размер букв."))
+        warnings.append(_warn("warn", f"Слишком длинных слов без переноса: {info['overflow_lines']} - они разбиты по строкам принудительно."))
     if info["fill_pct"] > 100.5:
         warnings.append(_warn("warn", f"Сетка не помещается в поле: нужно {info['fill_pct']:.0f}% высоты."))
     if cfg.page_w <= cfg.margin_l + cfg.margin_r + 20:
@@ -1869,14 +1941,15 @@ def global_stats(prepared: Prepared, pages: Iterable[int]):
 
 def render_specimen(font_path: str, text: str | None = None, x_height=6.4):
     font = Font(font_path)
-    if text is None:
+    if not text or not text.strip():
         if font.has_cyrillic:
             text = "Аа Бб Вв"
         else:
             text = "Aa Bb Cc"
-    text, _missing, _repl = font.canonicalize(text)
     s = x_height / font.x_height_units
-    lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
+    # Split before canonicalize(): it turns newlines into spaces.
+    lines = [font.canonicalize(ln)[0].strip() for ln in text.split("\n")]
+    lines = [ln for ln in lines if ln] or ["Aa"]
     width = max(font.measure(ln, s) for ln in lines) + 10
     top = max(0.1, font.max_top * s)
     bottom = max(0.1, -font.max_bottom * s)

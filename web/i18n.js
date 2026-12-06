@@ -117,7 +117,15 @@
     'Файл вариантов больше 4 МБ.': 'The variants file is larger than 4 MB.',
     'Загружаю варианты…': 'Uploading variants…',
     'Нужен JSON-файл вариантов.': 'Choose a variants JSON file.',
-    'Файл вариантов больше 4 МБ.': 'The variants file is larger than 4 MB.',
+    'основной': 'primary',
+    'технический': 'technical',
+    'личный': 'personal',
+    'свой': 'custom',
+    'загрузить свой SVG-шрифт': 'upload custom SVG font',
+    'Всё помещается в лист': 'Fits within the sheet',
+    'Нужен хотя бы один формат.': 'Select at least one output format (SVG, G-code or PDF).',
+    'Выберите хотя бы один формат.': 'Select at least one output format (SVG, G-code or PDF).',
+    'Выключить': 'Shut down',
     'Зеркально, в пределах листа': 'Mirror within the sheet',
     'Направление, минус X/Y': 'Direction, minus X/Y',
     'без преобразования': 'no transform',
@@ -128,8 +136,8 @@
     'чётным': 'even pages',
     'выбранным': 'selected pages',
     'Страницы': 'Pages',
-    'Инверсия X/Y меняет только G-code. «Зеркально» отражает содержимое листа: X = ширина − x. «Направление» меняет знак координат: X = −x, Y = −y — это полная смена направления осей, G92 для неё не нужен. G92 только переносит ноль в текущее положение пера и сам ось не инвертирует. Сначала инверсия, затем поворот; 90° — по часовой. Нумерация страниц с 1-й.':
-      'X/Y inversion changes only G-code. “Mirror” reflects the sheet content: X = width − x. “Direction” negates coordinates: X = −x, Y = −y — a full axis direction change that does not need G92. G92 only makes the current pen position zero; it does not invert an axis. Inversion is applied before rotation; 90° is clockwise. Pages are numbered from 1.',
+    'Инверсия X/Y меняет только G-code. «Зеркально» отражает содержимое листа: X = ширина − x. «Направление» меняет знак координат: X = −x, Y = −y — это полная смена направления осей, G92 для неё не нужен. G92 только переносит ноль в текущее положение пера и сам ось не инвертирует. Сначала поворот (90° — по часовой), затем инверсия осей станка. Нумерация страниц с 1-й.':
+      'X/Y inversion changes only G-code. “Mirror” reflects the sheet content: X = width − x. “Direction” negates coordinates: X = −x, Y = −y — a full axis direction change that does not need G92. G92 only makes the current pen position zero; it does not invert an axis. Sheet rotation (90° is clockwise) is applied first, then machine axis inversion. Pages are numbered from 1.',
     'Скорости и перо': 'Feeds and pen',
     'Скорость XY, мм/мин': 'XY feed, mm/min',
     'Скорость Z, мм/мин': 'Z feed, mm/min',
@@ -232,7 +240,7 @@
     <p><b>3. Handwriting.</b> Pick a bundled font or upload your own single-line SVG font. Joins, glyph variants and position jitter make the text look alive.</p>
     <p><b>Headings.</b> H1/H2+ bold can be switched off. Blank lines before and after headings are configured separately.</p>
     <p><b>Scale.</b> 100% is the physical sheet size at 96 dpi. Enter a zoom percentage manually or use “Fit”, which uses the smaller of the available width and height.</p>
-    <p><b>4. Plotter.</b> Check axis direction and feeds. X and Y are inverted independently: “Mirror” reflects inside the sheet (X = width − x); “Direction” sends negative coordinates (X = −x, Y = −y) and does not need G92. G92 only makes the current pen position zero; it does not invert an axis. Sheet rotation ±90° is applied after inversion. The plotter can return to X0 Y0 after each sheet. In G-code Z=0 is pen up and Z=5 is pen down unless your machine is inverted.</p>
+    <p><b>4. Plotter.</b> Check axis direction and feeds. X and Y are inverted independently: “Mirror” reflects inside the sheet (X = width − x); “Direction” sends negative coordinates (X = −x, Y = −y) and does not need G92. G92 only makes the current pen position zero; it does not invert an axis. Sheet rotation ±90° is applied before machine axis inversion. The plotter can return to X0 Y0 after each sheet. In G-code Z=0 is pen up and Z=5 is pen down unless your machine is inverted.</p>
     <p class="muted">Everything runs locally. Stop the app with the power button in the top-right corner.</p>
   `;
 
@@ -267,13 +275,13 @@
     let m = key.match(/^Документ «(.*)» загружен$/);
     if (m) return preserveSpace(raw, `Document “${m[1]}” uploaded`);
     m = key.match(/^Шрифт «(.*)» добавлен$/);
-    m2 = key.match(/^Шрифт «(.*)» удалён$/);
-    if (m2) return preserveSpace(raw, `Font “${m2[1]}” deleted`);
-    m2 = key.match(/^Варианты для «(.*)» добавлены$/);
-    if (m2) return preserveSpace(raw, `Variants added for “${m2[1]}”`);
-    m2 = key.match(/^Удалить шрифт «(.*)»\?$/);
-    if (m2) return preserveSpace(raw, `Delete font “${m2[1]}”?`);
     if (m) return preserveSpace(raw, `Font “${m[1]}” added`);
+    m = key.match(/^Шрифт «(.*)» удалён$/);
+    if (m) return preserveSpace(raw, `Font “${m[1]}” deleted`);
+    m = key.match(/^Варианты для «(.*)» добавлены$/);
+    if (m) return preserveSpace(raw, `Variants added for “${m[1]}”`);
+    m = key.match(/^Удалить шрифт «(.*)»\?$/);
+    if (m) return preserveSpace(raw, `Delete font “${m[1]}”?`);
     m = key.match(/^Лист (\d+)$/);
     if (m) return preserveSpace(raw, `Page ${m[1]}`);
     m = key.match(/^Лист (\d+) ·/);
@@ -303,6 +311,8 @@
     if (key.startsWith('Стартовая строка')) {
       return preserveSpace(raw, key.replace('Стартовая строка', 'Start line'));
     }
+    m = key.match(/^Слишком длинных слов без переноса: (\d+)/);
+    if (m) return preserveSpace(raw, `Overlong words force-wrapped across lines: ${m[1]}`);
     m = key.match(/^до (\d+) строк$/);
     if (m) return preserveSpace(raw, `up to ${m[1]} lines`);
     m = key.match(/^до (\d+) строк · рекоменд\. шаг ([\d.,]+) мм · низ ([\d.,]+) мм$/);

@@ -413,6 +413,79 @@ class EngineTests(unittest.TestCase):
         finally:
             os.unlink(path)
 
+    def test_rotation_with_direction_and_mirror_inversion(self):
+        # Direction mode after 90 deg CW rotation must produce negative coords
+        # within [-297..0] x [-210..0], never 297 + y (> 297).
+        tf_dir = engine.PageTransform(
+            210, 297, rotate=90, flip_x=True, flip_y=True, invert_mode="direction"
+        )
+        px, py = tf_dir.plot_point(20, 30)
+        self.assertEqual((px, py), (-267, -20))
+        self.assertLessEqual(px, 0)
+        self.assertGreaterEqual(px, -297)
+
+        # Mirror X after 90 deg CW rotation must mirror the machine X axis
+        # (canvas_w = 297), not the machine Y axis.
+        tf_mir = engine.PageTransform(
+            210, 297, rotate=90, flip_x=True, flip_y=False, invert_mode="mirror"
+        )
+        ax, ay = tf_mir.art_point(20, 30)
+        mx, my = tf_mir.plot_point(20, 30)
+        self.assertEqual((mx, my), (297 - ax, ay))
+
+    def test_hershey_sans_latin_x_height(self):
+        tech = engine.Font(os.path.join(FONT_DIR, "HersheySans.svg"))
+        self.assertAlmostEqual(tech.x_height_units, 441.0, places=1)
+
+    def test_overlong_token_is_wrapped_inside_sheet(self):
+        font = engine.Font(FONT)
+        cfg = engine.Config.from_dict({"frame": False, "jitter": 0})
+        lay = engine.Layout(font, cfg)
+        url = "https://github.com/Gobun66/Handwrite-plot/releases/download/v1.0.1/Handwrite-plot-1.0.1-portable.zip"
+        lay.add_block(engine.Block("p", url))
+        pages = lay.finish()
+        self.assertGreaterEqual(len(pages[0]), 2)
+        paths = engine.page_text_paths(font, cfg, lay.s, pages[0], cfg.x_height)
+        xs = [p[0] for stroke in paths for p in stroke]
+        self.assertGreaterEqual(min(xs), 0)
+        self.assertLessEqual(max(xs), cfg.page_w)
+
+    def test_ruled_lines_cover_full_grid_on_partial_page(self):
+        # Page 2 of demo.docx is only partially filled, yet ruled_lines must
+        # draw all cfg.lines lines on the sheet.
+        cfg = engine.Config.from_dict({"ruled_lines": True, "frame": False, "lines": 28})
+        prepared = engine.prepare(DOC, FONT, cfg)
+        decor = engine.decoration_paths(cfg, prepared.pages[-1])
+        self.assertEqual(len(decor), 28)
+
+    def test_multiline_and_empty_specimen(self):
+        svg = engine.render_specimen(FONT, "Аа\nБб")
+        self.assertEqual(svg.count("<line "), 2)
+        empty_svg = engine.render_specimen(FONT, "   ")
+        self.assertIn("<svg ", empty_svg)
+
+    def test_variants_preserve_dots_and_server_guards(self):
+        import json
+        import tempfile
+        import server
+
+        validated = server.validate_variants_payload({
+            "chars": {".": {"paths": ["M 100 0"]}}
+        })
+        self.assertIn(".", validated["chars"])
+
+        with tempfile.TemporaryDirectory() as td:
+            fid = "a" * 32
+            shutil = __import__("shutil")
+            svg_dst = os.path.join(td, fid + ".svg")
+            shutil.copyfile(FONT, svg_dst)
+            with open(os.path.join(td, fid + ".variants.json"), "w", encoding="utf-8") as vf:
+                json.dump({"chars": {"ё": {"paths": ["M 50 0 L 150 0 M 80 520"]}}}, vf)
+            f = engine.Font(svg_dst)
+            placed = f.place("ё", 10.0, 20.0, 0.01, variant=0)
+            # 1 line stroke + 1 spiral dot loop
+            self.assertEqual(len(placed), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
