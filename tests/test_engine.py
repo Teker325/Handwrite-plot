@@ -233,20 +233,46 @@ class EngineTests(unittest.TestCase):
             self.assertIn("1. Первый вопрос.", texts)
             self.assertIn("2. Второй вопрос.", texts)
 
-    def test_letter_er_strokes_are_joined(self):
+    def test_letter_er_joins_top_left_and_right_tail_without_overlap(self):
         font = engine.Font(FONT)
+        g = font.glyphs["р"]
+        self.assertIsNotNone(g.entry)
+        self.assertIsNotNone(g.exit)
+        # Entry is near the top of the stem; exit is on the right side/tail.
+        self.assertGreaterEqual(g.entry[1], g.bbox[3] * 0.72)
+        self.assertGreaterEqual(g.exit[0], g.bbox[2] * 0.85)
+
         cfg = engine.Config.from_dict({
-            "page_w": 100, "page_h": 60, "margin_l": 5, "margin_r": 5,
-            "margin_t": 5, "margin_b": 5, "x_height": 4, "jitter": 0,
-            "connect": True, "variants": False,
+            "page_w": 210, "page_h": 297, "margin_l": 10, "margin_r": 10,
+            "margin_t": 10, "margin_b": 10, "x_height": 4, "jitter": 0,
+            "connect": True, "variants": True,
         })
         lay = engine.Layout(font, cfg)
-        lay.lines = [{"y": 25, "runs": []}]
-        lay._emit_line("р", 5, 1.0, False, "left", False, False)
-        paths = engine.page_text_paths(font, cfg, lay.s, lay.lines, cfg.x_height)
-        self.assertGreaterEqual(len(paths), 2)
-        for a, b in zip(paths, paths[1:]):
-            self.assertLess(engine._dist(a[-1], b[0]), 0.45)
+        lay.add_block(engine.Block("p", "крупные операции Завершение территорию Красной Европу"))
+        pages = lay.finish()
+        line = pages[0][0]
+        s = lay.s
+        checked = 0
+        for idx, run in enumerate(line["runs"]):
+            if idx == 0:
+                continue
+            prev_run = line["runs"][idx - 1]
+            prev_ch, ch = prev_run["ch"], run["ch"]
+            if run.get("prev") != prev_ch or (prev_ch != "р" and ch != "р"):
+                continue
+            if not engine.joinable(prev_ch, ch, False):
+                continue
+            s_prev = font.place(prev_ch, prev_run["x"], prev_run["y"], s * prev_run["size"], None, cfg)
+            s_cur = font.place(ch, run["x"], run["y"], s * run["size"], None, cfg)
+            a = font.anchor_mm(prev_ch, prev_run["x"], prev_run["y"], s * prev_run["size"], False, cfg)
+            b = font.anchor_mm(ch, run["x"], run["y"], s * run["size"], True, cfg)
+            lnk = engine.er_connector(a, b, cfg.x_height, to_er=(ch == "р"),
+                                      prev_strokes=s_prev, cur_strokes=s_cur)
+            self.assertTrue(lnk, f"Expected clean connector for {prev_ch}->{ch}")
+            self.assertFalse(engine._link_overlaps(lnk, s_prev, a))
+            self.assertFalse(engine._link_overlaps(lnk, s_cur, b))
+            checked += 1
+        self.assertGreaterEqual(checked, 10)
 
     def test_axis_direction_inversion(self):
         tf = engine.PageTransform(210, 297, flip_x=True, flip_y=True,

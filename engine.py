@@ -676,22 +676,28 @@ class Font:
             except Exception:
                 pass
 
-        if tighten:
-            self._tighten()
         self._x_units = self._measure_x_height()
         self.max_top = max((g.bbox[3] for g in self.glyphs.values() if g.bbox), default=self.upem * 0.7)
         self.max_bottom = min((g.bbox[1] for g in self.glyphs.values() if g.bbox), default=-self.upem * 0.2)
         self._set_anchors()
+        if tighten:
+            self._tighten()
         self.variants: dict[str, list[list[list[tuple[float, float]]]]] = {}
         # Dots of each variant (parallel to self.variants); an empty list
         # means "use the base glyph dots" for variant files without dots.
         self.variant_dots: dict[str, list[list[tuple[float, float]]]] = {}
+        self.variant_anchors: dict[str, list[tuple[tuple[float, float] | None, tuple[float, float] | None]]] = {}
         self._load_variants()
 
     def _tighten(self):
         for c, g in self.glyphs.items():
             if c in LOWER and g.bbox:
-                g.adv = min(g.adv, (g.bbox[2] - g.bbox[0]) + 30.0)
+                target = (g.bbox[2] - g.bbox[0]) + 30.0
+                if c == "р" and g.exit is not None:
+                    # Keep clean clearance after the right exit tail of 'р' so
+                    # neither its tail nor its outgoing join overlaps the next glyph.
+                    target = max(target, g.exit[0] + 45.0)
+                g.adv = min(g.adv, target)
             elif c.isupper() and c.isalpha() and g.bbox:
                 # Scanned capitals often carry a very wide right side bearing.
                 # Keep the visible ink gap the same as between lowercase
@@ -712,30 +718,69 @@ class Font:
     def x_height_units(self):
         return self._x_units
 
-    def _set_anchors(self):
-        xh = self._x_units
-        for g in self.glyphs.values():
-            if not g.strokes:
+    @staticmethod
+    def _resample_strokes(strokes, step: float = 12.0):
+        pts: list[tuple[float, float]] = []
+        for st in strokes:
+            if not st:
                 continue
-            pts = [p for s in g.strokes for p in s]
-            xs = [p[0] for p in pts]
-            x0, x1 = min(xs), max(xs)
-            w = max(x1 - x0, 1e-6)
+            pts.append(st[0])
+            for a, b in zip(st, st[1:]):
+                d = math.hypot(b[0] - a[0], b[1] - a[1])
+                n = max(1, int(math.ceil(d / step)))
+                for k in range(1, n + 1):
+                    t = k / n
+                    pts.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+        return pts
 
-            def pick(left):
+    @classmethod
+    def _compute_anchors(cls, ch: str, strokes, xh: float):
+        if not strokes:
+            return None, None
+        if ch == "р":
+            # Cursive 'р' connects from the bottom of the previous letter up-right
+            # into the upper-left top of its stem, and exits from its right tail.
+            pts = cls._resample_strokes(strokes, 12.0)
+            if not pts:
+                return None, None
+            top_y = max(p[1] for p in pts)
+            upper = [p for p in pts if p[1] >= 0.72 * top_y]
+            entry = min(upper or pts, key=lambda p: p[0] - 0.85 * p[1])
+            tail_band = [p for p in pts if -0.05 * xh <= p[1] <= 0.44 * xh]
+            exit_pt = max(tail_band or pts, key=lambda p: p[0])
+            return entry, exit_pt
+
+        pts = [p for s in strokes for p in s]
+        if not pts:
+            return None, None
+        xs = [p[0] for p in pts]
+        x0, x1 = min(xs), max(xs)
+        w = max(x1 - x0, 1e-6)
+
+        def pick(left):
+            for source in (pts, None):
+                cur_pts = source if source is not None else cls._resample_strokes(strokes, 12.0)
                 anchor = None
                 for frac in (0.55, 0.90):
-                    band = [p for p in pts if -0.12 * xh <= p[1] <= frac * xh]
+                    band = [p for p in cur_pts if -0.12 * xh <= p[1] <= frac * xh]
                     if not band:
                         continue
                     anchor = min(band, key=lambda p: p[0]) if left else max(band, key=lambda p: p[0])
                     cov = (x1 - anchor[0]) / w if left else (anchor[0] - x0) / w
                     if cov >= 0.55:
-                        break
-                return anchor
+                        return anchor
+                if anchor is not None:
+                    return anchor
+            return None
 
-            g.entry = pick(True)
-            g.exit = pick(False)
+        return pick(True), pick(False)
+
+    def _set_anchors(self):
+        xh = self._x_units
+        for ch, g in self.glyphs.items():
+            if not g.strokes:
+                continue
+            g.entry, g.exit = self._compute_anchors(ch, g.strokes, xh)
 
     def _load_variants(self):
         vp = os.path.splitext(self.path)[0] + ".variants.json"
@@ -743,22 +788,27 @@ class Font:
             return
         try:
             import json
+            xh = self._x_units
             with open(vp, encoding="utf-8") as f:
                 data = json.load(f)
             for ch, info in (data.get("chars") or {}).items():
                 paths = []
                 dots_list = []
+                anchors_list = []
                 for d in info.get("paths", []):
                     strokes, dots = parse_svg_path(d)
                     if strokes or dots:
                         paths.append(strokes)
                         dots_list.append(dots)
+                        anchors_list.append(self._compute_anchors(ch, strokes, xh))
                 if paths and ch in self.glyphs:
                     self.variants[ch] = paths
                     self.variant_dots[ch] = dots_list
+                    self.variant_anchors[ch] = anchors_list
         except Exception:
             self.variants = {}
             self.variant_dots = {}
+            self.variant_anchors = {}
 
     @property
     def has_cyrillic(self):
@@ -869,11 +919,19 @@ class Font:
         return out
 
     def anchor_mm(self, ch: str, x: float, baseline: float, gs: float,
-                  left: bool, cfg: Config | None = None):
+                  left: bool, cfg: Config | None = None,
+                  variant: int | None = None):
         g = self.glyphs.get(ch)
         if g is None:
             return None
         a = g.entry if left else g.exit
+        if variant is not None:
+            va = self.variant_anchors.get(ch)
+            if va:
+                pair = va[variant % len(va)]
+                cand = pair[0] if left else pair[1]
+                if cand is not None:
+                    a = cand
         if a is None:
             return None
         return self._map(a, x, baseline, gs, cfg)
@@ -1496,16 +1554,89 @@ def joinable(prev, ch, connect_capitals=False):
     return True
 
 
+def _seg_hit(a1, a2, b1, b2):
+    x1, y1 = a1
+    x2, y2 = a2
+    x3, y3 = b1
+    x4, y4 = b2
+    den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+    if abs(den) < 1e-12:
+        return None
+    t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den
+    u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / den
+    if 0.0 <= t <= 1.0 and 0.0 <= u <= 1.0:
+        return (x1 + t * (x2 - x1), y1 + t * (y2 - y1))
+    return None
+
+
+def _link_overlaps(link, strokes, anchor_pt, tol=0.20):
+    if not strokes:
+        return False
+    for la, lb in zip(link, link[1:]):
+        for st in strokes:
+            for sa, sb in zip(st, st[1:]):
+                pt = _seg_hit(la, lb, sa, sb)
+                if pt is not None:
+                    if anchor_pt is None or _dist(pt, anchor_pt) > tol:
+                        return True
+    return False
+
+
+def er_connector(a, b, xh_mm, to_er: bool, prev_strokes=None, cur_strokes=None, steps=8):
+    """Non-overlapping join into the top-left stem of 'р' or out of its right tail."""
+    if a is None or b is None:
+        return []
+    ax, ay = a
+    bx, by = b
+    dx = bx - ax
+    dy = by - ay
+    if dx <= 0.06 or dx > max(4.5, 1.6 * xh_mm):
+        return []
+    if to_er:
+        # Rise smoothly from the bottom exit of the previous glyph into the top
+        # of 'р' without arching above 'by' or sagging right into 'р's stem.
+        cands = [
+            ((ax + dx * 0.30, ay + dy * 0.32), (bx - dx * 0.34, by - dy * 0.16)),
+            ((ax + dx * 0.25, ay + dy * 0.45), (bx - dx * 0.35, by - dy * 0.08)),
+            ((ax + dx * 0.33, ay + dy * 0.33), (bx - dx * 0.33, by - dy * 0.33)),
+        ]
+    else:
+        # Leave the right tail of 'р' with a gentle under-scoop toward the
+        # baseline so the join never cuts across the left wall of the next glyph.
+        sag = min(0.28 * xh_mm, max(0.06 * xh_mm, 0.14 * dx))
+        cands = [
+            ((ax + dx * 0.35, ay + dy * 0.32 + sag * 0.60), (bx - dx * 0.35, by - dy * 0.18 + sag * 0.40)),
+            ((ax + dx * 0.33, ay + dy * 0.33 + sag * 0.25), (bx - dx * 0.33, by - dy * 0.33 + sag * 0.20)),
+            ((ax + dx * 0.33, ay + dy * 0.33), (bx - dx * 0.33, by - dy * 0.33)),
+        ]
+    for p1, p2 in cands:
+        pts = []
+        for i in range(steps + 1):
+            t = i / steps
+            mt = 1.0 - t
+            pts.append((
+                mt ** 3 * ax + 3 * mt ** 2 * t * p1[0] + 3 * mt * t ** 2 * p2[0] + t ** 3 * bx,
+                mt ** 3 * ay + 3 * mt ** 2 * t * p1[1] + 3 * mt * t ** 2 * p2[1] + t ** 3 * by,
+            ))
+        if not _link_overlaps(pts, prev_strokes, a) and not _link_overlaps(pts, cur_strokes, b):
+            return pts
+    return []
+
+
 def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: float):
     paths = []
     occ: dict[str, int] = {}
     for line in page:
-        last_end = None
+        prev_strokes = None
+        prev_vidx = None
         for run in line["runs"]:
             ch = run["ch"]
             x, y, size = run["x"], run["y"], run["size"]
             gs = s * size
             prev = run.get("prev")
+            if not prev or prev == " ":
+                prev_strokes = None
+                prev_vidx = None
             can_join = bool(cfg.connect and prev and prev != " "
                             and joinable(prev, ch, cfg.connect_capitals))
             vidx = None
@@ -1513,40 +1644,44 @@ def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: 
                 n = occ.get(ch, 0)
                 occ[ch] = n + 1
                 vidx = (n + (ord(ch) % 5)) % len(font.variants[ch])
-            gp = font.place(ch, x, y, gs, vidx, cfg)
+            gp_raw = font.place(ch, x, y, gs, vidx, cfg)
+            gp = gp_raw
             if run["bold"] and cfg.bold_strength > 0:
                 gp = gp + [[(px + cfg.bold_strength, py) for px, py in stroke] for stroke in gp]
             if not gp:
-                last_end = None
+                prev_strokes = None
+                prev_vidx = None
                 continue
 
             link = None
             if can_join:
                 a = font.anchor_mm(prev, run["prev_x"], run["prev_y"],
-                                   s * (run.get("prev_size") or size), False, cfg)
-                b = font.anchor_mm(ch, x, y, gs, True, cfg)
-                link = connector(a, b, xh_mm, 6) or None
+                                   s * (run.get("prev_size") or size), False, cfg,
+                                   variant=prev_vidx)
+                b = font.anchor_mm(ch, x, y, gs, True, cfg, variant=vidx)
+                if ch == "р" or prev == "р":
+                    link = er_connector(a, b, xh_mm, to_er=(ch == "р"),
+                                        prev_strokes=prev_strokes,
+                                        cur_strokes=gp_raw) or None
+                else:
+                    link = connector(a, b, xh_mm, 6) or None
             start_ref = link[-1] if link else (x, y)
-            ordered = order_strokes(gp, start_ref)
+            if ch == "р" and len(gp_raw) == 1 and gp_raw[0][-1][0] > gp_raw[0][0][0]:
+                # Keep single-stroke cursive 'р' ending at its right exit tail
+                # so the pen flows directly into the outgoing join without lifting.
+                ordered = [list(st) for st in gp]
+            else:
+                ordered = order_strokes(gp, start_ref)
             if not ordered:
-                last_end = None
+                prev_strokes = None
+                prev_vidx = None
                 continue
-            actual_end = ordered[-1][-1]
 
             if link:
                 paths.append(link)
-            glyph_paths = []
-            prev_end = None
-            for stroke in ordered:
-                if prev_end is not None and ch in ("р", "Р"):
-                    gap = _dist(prev_end, stroke[0])
-                    if gap <= max(3.0, 0.75 * xh_mm):
-                        glyph_paths.append(connector(prev_end, stroke[0], xh_mm, 4)
-                                           or [prev_end, stroke[0]])
-                glyph_paths.append(stroke)
-                prev_end = stroke[-1]
-            paths.extend(glyph_paths)
-            last_end = actual_end
+            paths.extend(ordered)
+            prev_strokes = gp_raw
+            prev_vidx = vidx
     return paths
 
 
