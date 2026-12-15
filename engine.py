@@ -115,6 +115,7 @@ class Config:
     connect: bool = True
     connect_capitals: bool = False
     variants: bool = True
+    variant_mode: str = "vivid"       # vivid (new, more varied) or classic (old, more similar)
     smart_spacing: bool = True
     hyphenate: bool = True
     language: str = "auto"
@@ -183,6 +184,8 @@ class Config:
         cfg.connect = _bool(d.get("connect"), True)
         cfg.connect_capitals = _bool(d.get("connect_capitals"), False)
         cfg.variants = _bool(d.get("variants"), True)
+        vmode = str(d.get("variant_mode") or "vivid")
+        cfg.variant_mode = vmode if vmode in ("vivid", "classic") else "vivid"
         cfg.smart_spacing = _bool(d.get("smart_spacing"), True)
         cfg.hyphenate = _bool(d.get("hyphenate"), True)
         cfg.language = d.get("language") if d.get("language") in ("ru", "en", "auto") else "auto"
@@ -1822,7 +1825,7 @@ def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: 
             if variation is None:
                 variation = fallback_variation
                 fallback_variation += 1
-            if not cfg.variants:
+            if not cfg.variants or cfg.variant_mode == "classic":
                 variation = None
             gp_raw = font.place(ch, x, y, gs, vidx, cfg, variation=variation)
             gp = gp_raw

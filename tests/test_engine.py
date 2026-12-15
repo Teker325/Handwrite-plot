@@ -587,6 +587,50 @@ class EngineTests(unittest.TestCase):
         runs = pages[0][0]["runs"]
         self.assertEqual([r["variation"] for r in runs], [0, 1, 2])
 
+    def test_variant_mode_classic_vs_vivid(self):
+        # Classic mode uses only .variants.json (no procedural per-occurrence
+        # shape warp), while vivid mode adds deterministic shape variation.
+        font = engine.Font(FONT)
+        cfg_classic = engine.Config.from_dict({
+            "variants": True, "variant_mode": "classic",
+            "connect": False, "jitter": 0, "frame": False,
+        })
+        cfg_vivid = engine.Config.from_dict({
+            "variants": True, "variant_mode": "vivid",
+            "connect": False, "jitter": 0, "frame": False,
+        })
+        lay_c = engine.Layout(font, cfg_classic)
+        lay_c.add_block(engine.Block(text="а " * 6))
+        pages_c = lay_c.finish()
+        paths_c = engine.page_text_paths(font, cfg_classic, lay_c.s, pages_c[0], cfg_classic.x_height)
+
+        lay_v = engine.Layout(font, cfg_vivid)
+        lay_v.add_block(engine.Block(text="а " * 6))
+        pages_v = lay_v.finish()
+        paths_v = engine.page_text_paths(font, cfg_vivid, lay_v.s, pages_v[0], cfg_vivid.x_height)
+
+        # Group strokes per occurrence (glyph 'а' can have multiple strokes).
+        # In classic mode, the (n_var + 1)-th occurrence wraps around the
+        # .variants.json pool and matches the 1st; in vivid mode it differs.
+        def norm_glyph(strokes):
+            pts = [p for st in strokes for p in st]
+            x0 = min(p[0] for p in pts)
+            y0 = min(p[1] for p in pts)
+            return [[(round(p[0] - x0, 4), round(p[1] - y0, 4)) for p in st] for st in strokes]
+
+        n_var = len(font.variants.get("а") or []) or 1
+        per_c = len(paths_c) // 6
+        per_v = len(paths_v) // 6
+        self.assertGreater(per_c, 0)
+        self.assertEqual(
+            norm_glyph(paths_c[0:per_c]),
+            norm_glyph(paths_c[n_var * per_c:(n_var + 1) * per_c]),
+        )
+        self.assertNotEqual(
+            norm_glyph(paths_v[0:per_v]),
+            norm_glyph(paths_v[n_var * per_v:(n_var + 1) * per_v]),
+        )
+
     def test_overlong_token_is_wrapped_inside_sheet(self):
         font = engine.Font(FONT)
         cfg = engine.Config.from_dict({"frame": False, "jitter": 0})

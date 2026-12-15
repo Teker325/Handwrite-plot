@@ -241,7 +241,13 @@
           <div class="switch-list">
             <label class="switch"><input type="checkbox" data-key="connect"><span class="switch-track"></span><span class="switch-text">Соединять буквы</span></label>
             <label class="switch"><input type="checkbox" data-key="connect_capitals"><span class="switch-track"></span><span class="switch-text">Соединять заглавные</span></label>
-            <label class="switch"><input type="checkbox" data-key="variants"><span class="switch-track"></span><span class="switch-text">Варианты букв</span></label>
+            <div class="switch-row">
+              <label class="switch"><input type="checkbox" data-key="variants"><span class="switch-track"></span><span class="switch-text">Варианты букв</span></label>
+              <select data-key="variant_mode" id="variantModeSelect" class="select-small" aria-label="Стиль вариантов букв">
+                <option value="vivid">новые (различнее)</option>
+                <option value="classic">старые (похожее)</option>
+              </select>
+            </div>
             <label class="switch"><input type="checkbox" data-key="smart_spacing"><span class="switch-track"></span><span class="switch-text">Умное сжатие интервалов</span></label>
           </div>
 

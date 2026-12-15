@@ -16,7 +16,7 @@ const CONFIG_DEFAULTS = {
   char_spacing: 0, word_spacing: 0.8, jitter: 0.1, slant: 0,
   indent: 0, para_gap: 0, heading_scale: 1.0, bold_strength: 0.18,
   heading_bold: true, bold_text: false, h1_before: 0, h1_after: 0, h2_before: 0, h2_after: 0,
-  connect: true, connect_capitals: false, variants: true, smart_spacing: true,
+  connect: true, connect_capitals: false, variants: true, variant_mode: 'vivid', smart_spacing: true,
   hyphenate: true, language: 'auto', align: 'left', fill_lines: true,
   feed_xy: 5000, feed_z: 8000, pen_down: 5, pen_up: 0,
   y_flip: false, flip_x: false, invert_mode: 'mirror', rotate: 0,
@@ -462,6 +462,8 @@ function syncControls() {
   refreshPresetActive();
   syncRotationButtons();
   $('#transformPagesField').hidden = state.config.transform_scope !== 'custom';
+  const vms = $('#variantModeSelect');
+  if (vms) vms.disabled = !state.config.variants;
 }
 
 function syncRotationButtons() {
@@ -487,6 +489,10 @@ function onField(el) {
   if (key === 'page_w' || key === 'page_h') refreshPresetActive();
   if (key === 'frame') $('#frameFields').hidden = !v;
   if (key === 'transform_scope') $('#transformPagesField').hidden = v !== 'custom';
+  if (key === 'variants') {
+    const vms = $('#variantModeSelect');
+    if (vms) vms.disabled = !v;
+  }
   saveConfig();
   schedulePreview();
 }
