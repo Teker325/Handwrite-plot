@@ -28,9 +28,9 @@
 
 ## Готовые сборки
 
-- `Handwrite-plot-1.0.1-portable.zip` — распаковать и запустить `Handwrite-plot.exe`.
-- `Handwrite-plot-1.0.1-setup.exe` — установщик.
-- `Handwrite-plot-1.0.1-source.zip` — исходники одним архивом.
+- `Handwrite-plot-1.0.2-portable.zip` — распаковать и запустить `Handwrite-plot.exe`.
+- `Handwrite-plot-1.0.2-setup.exe` — установщик.
+- `Handwrite-plot-1.0.2-source.zip` — исходники одним архивом.
 
 В установщике приложение ставится в
 `%LOCALAPPDATA%\Programs\Handwrite-plot`, поэтому папка данных доступна для
@@ -46,10 +46,11 @@
 - **Строки** — количество, шаг, высота строчных, первая базовая линия,
   автоподбор шага и старт текста с выбранной строки первой страницы.
 - **Почерк** — три готовых шрифта (Czizh Pen, Czizh Pen 2 и Hershey Sans) и
-  загрузка своего SVG-шрифта; разброс посадки, наклон, межбуквенные интервалы,
-  пробелы, связки, варианты букв, абзацы, переносы и выравнивание. Свои шрифты
-  можно удалять из списка, а для отдельного шрифта — загрузить JSON с
-  вариантами.
+  загрузка своего SVG-шрифта; разброс посадки, наклон, умные парные интервалы,
+  межбуквенные интервалы, пробелы, связки (включая строчную `р` и заглавную `Р`),
+  варианты букв с процедурной вариацией формы каждого вхождения, абзацы, переносы
+  и выравнивание. Свои шрифты можно удалять из списка, а для отдельного шрифта —
+  загрузить JSON с вариантами.
 - **Пресеты настроек** — сохранение и загрузка всех параметров создания (шрифт,
   лист, строки, почерк, плоттер, форматы экспорта и страницы) в одном JSON-файле.
 - **Заполнение строк** — строка растягивается на доли миллиметра по буквам и
@@ -130,7 +131,7 @@ Handwrite-plot/
 git init
 git add .
 git status   # не должно быть data/, release/, dist*/, node_modules/
-git commit -m "Handwrite-plot 1.0.1"
+git commit -m "Handwrite-plot 1.0.2"
 git branch -M main
 git remote add origin https://github.com/ВАШ_НИК/handwrite-plot.git
 git push -u origin main
@@ -139,14 +140,14 @@ git push -u origin main
 Релиз:
 
 ```powershell
-gh release create v1.0.1 .\Handwrite-plot-1.0.1-portable.zip `
-  .\installer\Handwrite-plot-1.0.1-setup.exe `
-  .\Handwrite-plot-1.0.1-source.zip `
-  --title "Handwrite-plot 1.0.1" --notes "Первая версия"
+gh release create v1.0.2 .\Handwrite-plot-1.0.2-portable.zip `
+  .\installer\Handwrite-plot-1.0.2-setup.exe `
+  .\Handwrite-plot-1.0.2-source.zip `
+  --title "Handwrite-plot 1.0.2" --notes "Версия 1.0.2"
 ```
 
 Без Git и GitHub CLI: создайте репозиторий на github.com, загрузите содержимое
-распакованного `Handwrite-plot-1.0.1-source.zip` через **Add file → Upload files**,
+распакованного `Handwrite-plot-1.0.2-source.zip` через **Add file → Upload files**,
 затем создайте **Releases → Draft a new release** и приложите ZIP и установщик.
 
 ## Лицензии

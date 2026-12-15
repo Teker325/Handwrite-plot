@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import os
+import random
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -688,11 +689,63 @@ class Font:
         self.variant_dots: dict[str, list[list[tuple[float, float]]]] = {}
         self.variant_anchors: dict[str, list[tuple[tuple[float, float] | None, tuple[float, float] | None]]] = {}
         self._load_variants()
+        self.pair_band: dict[str, tuple[float, float]] = {}
+        if tighten:
+            self._init_pair_band()
+
+    def _init_pair_band(self):
+        """Measure the inked width of each lowercase glyph near the baseline.
+
+        Tall ascenders and deep descenders are deliberately ignored here: in
+        connected handwriting they may lean over/under the neighbouring letter.
+        Pair spacing uses these body extents, while glyph drawing still uses the
+        complete outlines.
+        """
+        xh = self._x_units
+        for ch, g in self.glyphs.items():
+            if ch not in LOWER or not g.strokes:
+                continue
+            pts = self._resample_strokes(g.strokes, 6.0)
+            band = [p for p in pts if 0.0 <= p[1] <= xh]
+            if band:
+                self.pair_band[ch] = (
+                    min(p[0] for p in band),
+                    max(p[0] for p in band),
+                )
+
+    def _pair_spacing_delta(self, ch: str, next_ch: str | None) -> float:
+        """Return a negative advance adjustment (in font units) for ``ch``.
+
+        The old smart spacing only considered the previous glyph's advance.
+        With scanned fonts that left a big gap before glyphs with a large left
+        bearing (for example Cyrillic "д"), and a large visual gap after tall
+        ascenders/loops (for example "б").  Anchoring the pair to the inked body
+        fixes both without disturbing tightly spaced pairs: the correction is
+        only applied when it makes the pair closer.
+        """
+        if not self.smart_spacing or not next_ch:
+            return 0.0
+        if ch not in LOWER or next_ch not in LOWER:
+            return 0.0
+        a = self.pair_band.get(ch)
+        b = self.pair_band.get(next_ch)
+        if not a or not b:
+            return 0.0
+        gap = 30.0
+        wanted = a[1] + gap - b[0]
+        current = self.glyphs[ch].adv
+        return min(0.0, wanted - current)
 
     def _tighten(self):
         for c, g in self.glyphs.items():
             if c in LOWER and g.bbox:
-                target = (g.bbox[2] - g.bbox[0]) + 30.0
+                # Use the actual right edge, not only the ink width: scanned
+                # glyphs can have a large positive left bearing (for example
+                # Cyrillic "д"), and the width-only formula would then place
+                # the next letter on top of this glyph's ink.  Keep the old
+                # width-based target for glyphs with negative left overhang.
+                target = max(g.bbox[2] + 30.0,
+                             (g.bbox[2] - g.bbox[0]) + 30.0)
                 if c == "р" and g.exit is not None:
                     # Keep clean clearance after the right exit tail of 'р' so
                     # neither its tail nor its outgoing join overlaps the next glyph.
@@ -773,7 +826,13 @@ class Font:
                     return anchor
             return None
 
-        return pick(True), pick(False)
+        entry = pick(True)
+        exit_pt = pick(False)
+        if ch == "Р" and pts:
+            # Capital Cyrillic Er must leave from the bottom of its leg, not
+            # from the upper loop/bowl.  Use the lowest point of the glyph.
+            exit_pt = min(pts, key=lambda p: (p[1], p[0]))
+        return entry, exit_pt
 
     def _set_anchors(self):
         xh = self._x_units
@@ -865,7 +924,8 @@ class Font:
         missing = sorted({c for c in text if not c.isspace() and c not in self.glyphs})
         return text, missing, replacements
 
-    def advance(self, ch: str, s: float, size: float = 1.0, cfg: Config | None = None) -> float:
+    def advance(self, ch: str, s: float, size: float = 1.0, cfg: Config | None = None,
+                next_ch: str | None = None) -> float:
         g = self.glyphs.get(ch)
         if ch == " ":
             base = g.adv if g else 250.0
@@ -877,18 +937,92 @@ class Font:
         out = base * s * size
         if cfg is not None:
             out *= 1.0 + cfg.char_spacing / 100.0
+        delta = self._pair_spacing_delta(ch, next_ch)
+        if delta:
+            out += delta * s * size
         return out
 
     def measure(self, text: str, s: float, size: float = 1.0, cfg: Config | None = None) -> float:
-        return sum(self.advance(c, s, size, cfg) for c in text)
+        out = 0.0
+        for i, ch in enumerate(text):
+            nxt = text[i + 1] if i + 1 < len(text) else None
+            out += self.advance(ch, s, size, cfg, next_ch=nxt)
+        return out
 
     def _map(self, p, x, baseline, gs, cfg: Config | None):
         px, py = p
         sheer = math.tan(math.radians(cfg.slant)) if cfg and cfg.slant else 0.0
         return (x + px * gs + py * gs * sheer, baseline - py * gs)
 
+    def _variation_params(self, ch: str, variant: int | None, variation: int | None):
+        """Deterministic per-occurrence deformation, not just an italic slant.
+
+        Each occurrence gets a different mix of width/height, small rotation,
+        shear and a low-frequency bend of vertical and horizontal strokes.
+        The parameters depend on the occurrence and the selected font variant,
+        so preview and final generation are reproducible.
+        """
+        if variation is None:
+            return None
+        g = self.glyphs.get(ch)
+        if g is None or not g.bbox:
+            return None
+        x0, y0, x1, y1 = g.bbox
+        w = max(x1 - x0, 1e-6)
+        h = max(y1 - y0, 1e-6)
+        cx = (x0 + x1) * 0.5
+        cy = (y0 + y1) * 0.5
+        xh = max(self._x_units, 1e-6)
+        idx = 0 if variant is None else int(variant)
+        seed = (
+            ((int(variation) + 1) * 0x9E3779B1)
+            ^ ((ord(ch) & 0xFFFF) * 0x85EBCA77)
+            ^ ((idx + 1) * 0xC2B2AE3D)
+        ) & 0xFFFFFFFF
+        rng = random.Random(seed)
+        sx = 1.0 + rng.uniform(-0.045, 0.045)
+        sy = 1.0 + rng.uniform(-0.060, 0.060)
+        shear = rng.uniform(-0.025, 0.025)
+        angle = math.radians(rng.uniform(-1.6, 1.6))
+        asc_extra = rng.uniform(-0.090, 0.120)
+        desc_extra = rng.uniform(-0.100, 0.090)
+        amp_x = rng.uniform(0.025, 0.050) * xh * (-1.0 if rng.random() < 0.5 else 1.0)
+        amp_y = rng.uniform(0.050, 0.090) * xh * (-1.0 if rng.random() < 0.5 else 1.0)
+        phase_x = rng.uniform(0.0, math.tau)
+        phase_y = rng.uniform(0.0, math.tau)
+        return (
+            cx, cy, w, h, sx, sy, shear, math.cos(angle), math.sin(angle),
+            amp_x, phase_x, amp_y, phase_y, asc_extra, desc_extra, xh,
+        )
+
+    @staticmethod
+    def _apply_variation(p, params):
+        if params is None:
+            return p
+        (cx, cy, w, h, sx, sy, shear, ca, sa,
+         amp_x, phase_x, amp_y, phase_y, asc_extra, desc_extra, xh) = params
+        px, py = p
+        u = (px - cx) / max(w * 0.5, 1e-6)
+        t = (py - (cy - h * 0.5)) / max(h, 1e-6)
+        # Bend vertical strokes as a function of height and horizontal strokes as
+        # a function of width.  This is the part that changes the letterform
+        # itself; the affine part only adds a small width/height/tilt change.
+        qx = px + amp_x * math.sin(math.pi * t + phase_x)
+        qy = py + amp_y * math.sin(math.pi * u + phase_y)
+        # Make ascenders/descenders vary independently from the body.  This
+        # changes letter proportions (and is not an italic angle).
+        if qy > xh:
+            qy += (qy - xh) * asc_extra
+        elif qy < 0.0:
+            qy *= 1.0 + desc_extra
+        x = (qx - cx) * sx
+        y = (qy - cy) * sy
+        x += y * shear
+        return (cx + x * ca - y * sa, cy + x * sa + y * ca)
+
     def place(self, ch: str, x: float, baseline: float, gs: float,
-              variant: int | None = None, cfg: Config | None = None):
+              variant: int | None = None, cfg: Config | None = None,
+              variation: int | None = None):
         g = self.glyphs.get(ch)
         if g is None:
             return []
@@ -901,13 +1035,16 @@ class Font:
             vdots = self.variant_dots.get(ch) or []
             if idx < len(vdots) and vdots[idx]:
                 dots = vdots[idx]
+        params = self._variation_params(ch, variant, variation)
         out = []
         for stroke in strokes:
             if len(stroke) < 2:
                 continue
-            out.append([self._map(p, x, baseline, gs, cfg) for p in stroke])
+            out.append([self._map(self._apply_variation(p, params),
+                                  x, baseline, gs, cfg) for p in stroke])
         for dot in dots:
-            cx, cy = self._map(dot, x, baseline, gs, cfg)
+            cx, cy = self._map(self._apply_variation(dot, params),
+                               x, baseline, gs, cfg)
             loop = []
             turns = 2.6
             steps = 18
@@ -920,7 +1057,7 @@ class Font:
 
     def anchor_mm(self, ch: str, x: float, baseline: float, gs: float,
                   left: bool, cfg: Config | None = None,
-                  variant: int | None = None):
+                  variant: int | None = None, variation: int | None = None):
         g = self.glyphs.get(ch)
         if g is None:
             return None
@@ -934,6 +1071,7 @@ class Font:
                     a = cand
         if a is None:
             return None
+        a = self._apply_variation(a, self._variation_params(ch, variant, variation))
         return self._map(a, x, baseline, gs, cfg)
 
 
@@ -1227,6 +1365,7 @@ class Layout:
         self.hyphen = Hyphenator(cfg.language if cfg.hyphenate else "")
         self.overflow_lines = 0
         self.jitter_i = 0
+        self.variation_i = 0
 
     def _first_baseline(self):
         cfg = self.cfg
@@ -1380,7 +1519,8 @@ class Layout:
         prev = None
         prev_x = prev_y = None
         prev_size = None
-        for ch in text:
+        for idx, ch in enumerate(text):
+            nxt = text[idx + 1] if idx + 1 < len(text) else None
             if ch == " ":
                 x += self.font.advance(ch, self.s, size, cfg) + tracking
                 prev = " "
@@ -1391,10 +1531,12 @@ class Layout:
                 self.jitter_i += 1
                 jx = cfg.jitter * self._noise(self.jitter_i, 3)
                 jy = cfg.jitter * 0.65 * self._noise(self.jitter_i, 11)
+            variation = self.variation_i
+            self.variation_i += 1
             run = {
                 "ch": ch, "x": x + jx, "y": y + jy, "prev": prev,
                 "prev_x": prev_x, "prev_y": prev_y, "prev_size": prev_size,
-                "size": size, "bold": bold,
+                "size": size, "bold": bold, "variation": variation,
             }
             self.lines[len(self.lines) - 1]["runs"].append(run)
             prev = ch
@@ -1402,7 +1544,7 @@ class Layout:
             prev_y = run["y"]
             prev_size = size
             grow = 1.0 + (0.05 * self._noise(self.jitter_i, 23) if cfg.jitter else 0.0)
-            x += self.font.advance(ch, self.s, size, cfg) * grow + tracking
+            x += self.font.advance(ch, self.s, size, cfg, next_ch=nxt) * grow + tracking
 
     def add_block(self, block: Block):
         if self.pending_gap and self.lines:
@@ -1623,12 +1765,43 @@ def er_connector(a, b, xh_mm, to_er: bool, prev_strokes=None, cur_strokes=None, 
     return []
 
 
+def capital_er_connector(a, b, xh_mm, prev_strokes=None, cur_strokes=None, steps=12):
+    """Long, low join from the bottom leg of capital Cyrillic Er to the next glyph."""
+    if a is None or b is None:
+        return []
+    ax, ay = a
+    bx, by = b
+    dx = bx - ax
+    if dx <= 0.06:
+        return []
+    bow = min(0.35 * xh_mm, 0.08 * dx)
+    cands = [
+        ((ax + dx * 0.35, ay - bow), (bx - dx * 0.35, by - bow * 0.55)),
+        ((ax + dx * 0.45, ay - bow * 0.45), (bx - dx * 0.35, by)),
+        ((ax + dx * 0.35, ay), (bx - dx * 0.35, by)),
+    ]
+    for p1, p2 in cands:
+        pts = []
+        for i in range(steps + 1):
+            t = i / steps
+            mt = 1.0 - t
+            pts.append((
+                mt ** 3 * ax + 3 * mt ** 2 * t * p1[0] + 3 * mt * t ** 2 * p2[0] + t ** 3 * bx,
+                mt ** 3 * ay + 3 * mt ** 2 * t * p1[1] + 3 * mt * t ** 2 * p2[1] + t ** 3 * by,
+            ))
+        if not _link_overlaps(pts, prev_strokes, a) and not _link_overlaps(pts, cur_strokes, b):
+            return pts
+    return []
+
+
 def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: float):
     paths = []
     occ: dict[str, int] = {}
+    fallback_variation = 0
     for line in page:
         prev_strokes = None
         prev_vidx = None
+        prev_variation = None
         for run in line["runs"]:
             ch = run["ch"]
             x, y, size = run["x"], run["y"], run["size"]
@@ -1637,6 +1810,7 @@ def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: 
             if not prev or prev == " ":
                 prev_strokes = None
                 prev_vidx = None
+                prev_variation = None
             can_join = bool(cfg.connect and prev and prev != " "
                             and joinable(prev, ch, cfg.connect_capitals))
             vidx = None
@@ -1644,25 +1818,37 @@ def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: 
                 n = occ.get(ch, 0)
                 occ[ch] = n + 1
                 vidx = (n + (ord(ch) % 5)) % len(font.variants[ch])
-            gp_raw = font.place(ch, x, y, gs, vidx, cfg)
+            variation = run.get("variation")
+            if variation is None:
+                variation = fallback_variation
+                fallback_variation += 1
+            if not cfg.variants:
+                variation = None
+            gp_raw = font.place(ch, x, y, gs, vidx, cfg, variation=variation)
             gp = gp_raw
             if run["bold"] and cfg.bold_strength > 0:
                 gp = gp + [[(px + cfg.bold_strength, py) for px, py in stroke] for stroke in gp]
             if not gp:
                 prev_strokes = None
                 prev_vidx = None
+                prev_variation = None
                 continue
 
             link = None
             if can_join:
                 a = font.anchor_mm(prev, run["prev_x"], run["prev_y"],
                                    s * (run.get("prev_size") or size), False, cfg,
-                                   variant=prev_vidx)
-                b = font.anchor_mm(ch, x, y, gs, True, cfg, variant=vidx)
+                                   variant=prev_vidx, variation=prev_variation)
+                b = font.anchor_mm(ch, x, y, gs, True, cfg, variant=vidx,
+                                   variation=variation)
                 if ch == "р" or prev == "р":
                     link = er_connector(a, b, xh_mm, to_er=(ch == "р"),
                                         prev_strokes=prev_strokes,
                                         cur_strokes=gp_raw) or None
+                elif prev == "Р":
+                    link = capital_er_connector(a, b, xh_mm,
+                                                prev_strokes=prev_strokes,
+                                                cur_strokes=gp_raw) or None
                 else:
                     link = connector(a, b, xh_mm, 6) or None
             start_ref = link[-1] if link else (x, y)
@@ -1675,6 +1861,7 @@ def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: 
             if not ordered:
                 prev_strokes = None
                 prev_vidx = None
+                prev_variation = None
                 continue
 
             if link:
@@ -1682,6 +1869,7 @@ def page_text_paths(font: Font, cfg: Config, s: float, page: list[dict], xh_mm: 
             paths.extend(ordered)
             prev_strokes = gp_raw
             prev_vidx = vidx
+            prev_variation = variation
     return paths
 
 

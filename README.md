@@ -31,9 +31,9 @@ produces separate portable and installer files. Personal fonts live in
 
 ## Downloads
 
-- `Handwrite-plot-1.0.1-portable.zip` — unpack and run `Handwrite-plot.exe`.
-- `Handwrite-plot-1.0.1-setup.exe` — Windows installer.
-- `Handwrite-plot-1.0.1-source.zip` — the complete source archive.
+- `Handwrite-plot-1.0.2-portable.zip` — unpack and run `Handwrite-plot.exe`.
+- `Handwrite-plot-1.0.2-setup.exe` — Windows installer.
+- `Handwrite-plot-1.0.2-source.zip` — the complete source archive.
 
 The installer places the app in `%LOCALAPPDATA%\Programs\Handwrite-plot`, so
 its data directory is writable. Documents, custom fonts and generated pages are
@@ -48,10 +48,11 @@ stored next to the app in `resources\Handwrite-server\data`.
 - **Ruling** — line count, pitch, x-height, first baseline, automatic pitch and
   an optional blank offset at the top of the first page.
 - **Handwriting** — three bundled SVG fonts (Czizh Pen, Czizh Pen 2 and Hershey
-  Sans) plus custom font upload; jitter, slant, letter/word spacing, joins,
-  glyph variants, paragraphs, hyphenation and alignment. Custom fonts can be
-  removed from the list, and a variants JSON can be uploaded for an individual
-  custom font.
+  Sans) plus custom font upload; jitter, slant, smart pair spacing, letter/word
+  spacing, cursive joins (including lowercase `р` and capital `Р`), glyph
+  variants with deterministic per-occurrence shape variation, paragraphs,
+  hyphenation and alignment. Custom fonts can be removed from the list, and a
+  variants JSON can be uploaded for an individual custom font.
 - **Settings presets** — save and load all creation settings (selected font,
   sheet, ruling, handwriting, plotter parameters, export formats, page range) in
   a single JSON file.
@@ -152,7 +153,7 @@ be up to 2 GB.
 git init
 git add .
 git status   # data/, release/, dist*/, node_modules/ must not be listed
-git commit -m "Handwrite-plot 1.0.1"
+git commit -m "Handwrite-plot 1.0.2"
 git branch -M main
 git remote add origin https://github.com/YOUR_NAME/handwrite-plot.git
 git push -u origin main
@@ -161,14 +162,14 @@ git push -u origin main
 Create a release:
 
 ```powershell
-gh release create v1.0.1 .\Handwrite-plot-1.0.1-portable.zip `
-  .\installer\Handwrite-plot-1.0.1-setup.exe `
-  .\Handwrite-plot-1.0.1-source.zip `
-  --title "Handwrite-plot 1.0.1" --notes "First release"
+gh release create v1.0.2 .\Handwrite-plot-1.0.2-portable.zip `
+  .\installer\Handwrite-plot-1.0.2-setup.exe `
+  .\Handwrite-plot-1.0.2-source.zip `
+  --title "Handwrite-plot 1.0.2" --notes "Release 1.0.2"
 ```
 
 Without Git/GitHub CLI: create a repository on github.com, upload the contents
-of the unpacked `Handwrite-plot-1.0.1-source.zip` via **Add file → Upload files**, then
+of the unpacked `Handwrite-plot-1.0.2-source.zip` via **Add file → Upload files**, then
 use **Releases → Draft a new release** and attach the ZIP and installer.
 
 ## Licenses

@@ -1,5 +1,5 @@
 ﻿#define MyAppName "Handwrite-plot"
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.0.2"
 #define MyAppPublisher "Handwrite-plot"
 #define MyAppExeName "Handwrite-plot.exe"
 

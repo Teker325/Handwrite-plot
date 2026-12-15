@@ -467,6 +467,126 @@ class EngineTests(unittest.TestCase):
         tech = engine.Font(os.path.join(FONT_DIR, "HersheySans.svg"))
         self.assertAlmostEqual(tech.x_height_units, 441.0, places=1)
 
+    def test_smart_spacing_uses_right_ink_edge_for_positive_bearing(self):
+        # A scanned glyph may sit well to the right of its origin.  Width-only
+        # tightening ("advance = ink width + 30") then puts the next letter on
+        # top of the glyph's right-hand tail.  Cyrillic "д" in Zahar 2 is such
+        # a glyph; keep the advance at least at the real right ink edge.
+        import tempfile
+
+        svg = """<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <font id="BearingTest" horiz-adv-x="500">
+      <font-face font-family="BearingTest" units-per-em="1000"
+                 ascent="800" descent="-200" x-height="300"/>
+      <glyph unicode="д" glyph-name="de" horiz-adv-x="620"
+             d="M 150 0 L 500 0"/>
+    </font>
+  </defs>
+</svg>
+"""
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "bearing-test.svg")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(svg)
+            font = engine.Font(path)
+            glyph = font.glyphs["д"]
+            self.assertGreaterEqual(glyph.adv, glyph.bbox[2] + 29.9)
+            self.assertAlmostEqual(glyph.adv, 530.0, places=1)
+
+    def test_pair_spacing_tightens_only_between_body_extents(self):
+        # The ascender of "б" reaches far to the right, but its body ends much
+        # earlier.  The next letter may tuck under the ascender; the pair
+        # advance must use the inked body, not the complete bounding box.
+        import tempfile
+
+        svg = """<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <font id="PairTest" horiz-adv-x="500">
+      <font-face font-family="PairTest" units-per-em="1000"
+                 ascent="800" descent="-200" x-height="300"/>
+      <glyph unicode="а" glyph-name="a" horiz-adv-x="230"
+             d="M 0 0 L 200 0"/>
+      <glyph unicode="б" glyph-name="be" horiz-adv-x="800"
+             d="M 0 0 L 300 0 L 337.5 300 L 600 600"/>
+    </font>
+  </defs>
+</svg>
+"""
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "pair-test.svg")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(svg)
+            font = engine.Font(path)
+            s = 1.0 / font.x_height_units
+            base = font.advance("б", s, 1.0)
+            pair = font.advance("б", s, 1.0, next_ch="а")
+            self.assertLess(pair, base)
+            self.assertAlmostEqual(font.measure("ба", s, 1.0),
+                                   pair + font.advance("а", s, 1.0))
+
+    def test_capital_er_leaves_from_bottom_leg(self):
+        # Capital Cyrillic Er must connect from the bottom of its leg, not from
+        # the upper bowl.  The long connector is allowed for this pair.
+        import tempfile
+
+        svg = """<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <font id="ErTest" horiz-adv-x="500">
+      <font-face font-family="ErTest" units-per-em="1000"
+                 ascent="800" descent="-200" x-height="300"/>
+      <glyph unicode="Р" glyph-name="er" horiz-adv-x="600"
+             d="M 10 100 L 50 0 L 300 500 M 300 200 L 500 400 L 400 600"/>
+    </font>
+  </defs>
+</svg>
+"""
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "er-test.svg")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(svg)
+            font = engine.Font(path)
+            glyph = font.glyphs["Р"]
+            self.assertEqual(glyph.exit, (50.0, 0.0))
+            self.assertTrue(engine.capital_er_connector((0, 0), (10, 1), 4.0))
+
+    def test_glyph_variation_changes_shape_not_only_slant(self):
+        # Each occurrence gets a deterministic shape variation.  The test seeds
+        # are chosen so that width and height both differ; a pure shear/slant
+        # would keep the height unchanged.
+        font = engine.Font(FONT)
+        cfg = engine.Config()
+        s = 1.0 / font.x_height_units
+        first = font.place("а", 0, 0, s, 0, cfg, variation=0)
+        again = font.place("а", 0, 0, s, 0, cfg, variation=0)
+        second = font.place("а", 0, 0, s, 0, cfg, variation=2)
+        self.assertEqual(first, again)
+        self.assertNotEqual(first, second)
+
+        def size(strokes):
+            pts = [p for stroke in strokes for p in stroke]
+            xs = [p[0] for p in pts]
+            ys = [p[1] for p in pts]
+            return max(xs) - min(xs), max(ys) - min(ys)
+
+        self.assertNotAlmostEqual(size(first)[0], size(second)[0], places=2)
+        self.assertNotAlmostEqual(size(first)[1], size(second)[1], places=2)
+        self.assertNotEqual(
+            font.anchor_mm("а", 0, 0, s, False, cfg, variant=0, variation=0),
+            font.anchor_mm("а", 0, 0, s, False, cfg, variant=0, variation=2),
+        )
+
+    def test_layout_assigns_unique_variation_seeds(self):
+        font = engine.Font(FONT)
+        layout = engine.Layout(font, engine.Config())
+        layout.add_block(engine.Block(text="ааа"))
+        pages = layout.finish()
+        runs = pages[0][0]["runs"]
+        self.assertEqual([r["variation"] for r in runs], [0, 1, 2])
+
     def test_overlong_token_is_wrapped_inside_sheet(self):
         font = engine.Font(FONT)
         cfg = engine.Config.from_dict({"frame": False, "jitter": 0})

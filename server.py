@@ -25,6 +25,27 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote, unquote, urlparse
 
+
+def _ensure_utf8_stdio():
+    """Keep Russian console output from crashing on legacy Windows code pages.
+
+    The PyInstaller sidecar is started without a console by the Electron shell.
+    Frozen Python may then pick the ANSI code page (cp1251/cp1252) for stdout,
+    and printing the startup banner raises UnicodeEncodeError.  Python env
+    options are not reliable in a frozen build, so configure the streams here.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if stream is None:
+            continue
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError, ValueError):
+            pass
+
+
+_ensure_utf8_stdio()
+
+
 def _resource_root():
     if getattr(sys, "frozen", False):
         return getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
@@ -569,7 +590,7 @@ def run_job(jid, doc_id, font_id, cfg, page_spec, formats):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "PERO/1.0.1"
+    server_version = "PERO/1.0.2"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
