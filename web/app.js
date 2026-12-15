@@ -396,6 +396,13 @@ function bindUI() {
     });
   });
   $('#btnGenerate').addEventListener('click', generate);
+  $('#btnExportSettings').addEventListener('click', exportSettings);
+  $('#btnImportSettings').addEventListener('click', () => $('#settingsInput').click());
+  $('#settingsInput').addEventListener('change', e => {
+    const f = e.target.files?.[0];
+    if (f) importSettings(f);
+    e.target.value = '';
+  });
   $('#btnResetAll').addEventListener('click', resetAll);
   $('#btnHelp').addEventListener('click', () => openModal('helpModal'));
   $('#btnShutdown').addEventListener('click', () => {
@@ -565,6 +572,109 @@ function resetAll() {
   $$('.font-card').forEach(c => c.classList.toggle('active', c.dataset.font === state.fontId));
   schedulePreview(30);
   toast('Настройки сброшены');
+}
+
+function exportSettings() {
+  const font = state.fonts.find(f => f.id === state.fontId);
+  const payload = {
+    app: 'Handwrite-plot',
+    version: 1,
+    exported: new Date().toISOString(),
+    font_id: state.fontId,
+    font_name: font ? font.name : '',
+    config: { ...state.config },
+    formats: { ...state.formats },
+    pages: ($('#pagesSpec').value || '').trim(),
+    guides: Boolean(state.guides)
+  };
+  const base = state.doc?.filename
+    ? state.doc.filename.replace(/\.[^.]+$/, '').replace(/[^\w\-.()\[\]А-Яа-яЁё ]+/g, '_').trim()
+    : 'handwrite-plot';
+  const filename = `${base || 'handwrite-plot'}-settings.json`;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('Настройки сохранены в файл');
+}
+
+async function importSettings(file) {
+  if (!file.name.toLowerCase().endsWith('.json')) {
+    toast('Нужен JSON-файл настроек.', 'error');
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    toast('Файл настроек слишком большой.', 'error');
+    return;
+  }
+  let raw;
+  try {
+    raw = JSON.parse(await file.text());
+  } catch (_) {
+    toast('Не удалось прочитать JSON настроек.', 'error');
+    return;
+  }
+  const cfgSource = raw && typeof raw === 'object'
+    ? (raw.config && typeof raw.config === 'object' ? raw.config : raw)
+    : null;
+  if (!cfgSource || typeof cfgSource !== 'object' ||
+      !Object.keys(CONFIG_DEFAULTS).some(k => k in cfgSource)) {
+    toast('В файле нет настроек Handwrite-plot.', 'error');
+    return;
+  }
+
+  state.config = deepMergeConfig(cfgSource);
+
+  if (raw.formats && typeof raw.formats === 'object') {
+    const nextFormats = {
+      svg: Boolean(raw.formats.svg ?? true),
+      gcode: Boolean(raw.formats.gcode ?? true),
+      pdf: Boolean(raw.formats.pdf ?? true),
+      zip: Boolean(raw.formats.zip ?? true)
+    };
+    if (!['svg', 'gcode', 'pdf'].some(k => nextFormats[k])) {
+      nextFormats.svg = true;
+    }
+    state.formats = nextFormats;
+    $$('[data-format]').forEach(el => { el.checked = Boolean(state.formats[el.dataset.format]); });
+  }
+
+  if (typeof raw.pages === 'string') {
+    $('#pagesSpec').value = raw.pages;
+  }
+
+  if (typeof raw.guides === 'boolean') {
+    state.guides = raw.guides;
+    $('#btnGuides').classList.toggle('active', state.guides);
+  }
+
+  const wantedId = raw.font_id || raw.font?.id || '';
+  const wantedName = String(raw.font_name || raw.font?.name || '').trim().toLowerCase();
+  let matchedFont = state.fonts.find(f => f.id === wantedId);
+  if (!matchedFont && wantedName) {
+    matchedFont = state.fonts.find(f => (f.name || '').trim().toLowerCase() === wantedName);
+  }
+  let missingFont = '';
+  if (matchedFont) {
+    state.fontId = matchedFont.id;
+  } else if (wantedName || wantedId) {
+    missingFont = raw.font_name || raw.font?.name || wantedId;
+  }
+
+  syncControls();
+  $$('.font-card').forEach(c => c.classList.toggle('active', c.dataset.font === state.fontId));
+  saveConfig();
+  schedulePreview(30);
+  if (missingFont) {
+    toast(`Настройки загружены, но шрифт «${missingFont}» не найден.`, 'error');
+  } else {
+    toast('Настройки загружены');
+  }
 }
 
 /* ------------------------------------------------------------------ fonts */

@@ -87,6 +87,14 @@ BUILTINS = [
         "tag": "основной",
     },
     {
+        "id": "czizh2",
+        "name": "Czizh Pen 2",
+        "family": "Czizh Pen 2",
+        "desc": "Обновлённый рукописный шрифт Czizh Pen с расширенными вариантами букв.",
+        "file": "Czizh Pen 2.svg",
+        "tag": "основной",
+    },
+    {
         "id": "hershey",
         "name": "Hershey Sans",
         "family": "Hershey Sans",

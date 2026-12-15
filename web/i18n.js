@@ -109,6 +109,8 @@
     'Режим инверсии': 'Inversion mode',
     'Добавить варианты': 'Add variants',
     'Удалить шрифт': 'Delete font',
+    'Сохранить все настройки в JSON-файл': 'Save all settings to a JSON file',
+    'Загрузить настройки из JSON-файла': 'Load settings from a JSON file',
     'Встроенный шрифт нельзя удалить.': 'Built-in fonts cannot be deleted.',
     'Варианты можно добавлять только своим шрифтам.': 'Variants can only be added to custom fonts.',
     'Шрифт не найден.': 'Font not found.',
@@ -165,7 +167,15 @@
     'Ноль координат — левый верхний угол листа. «Зеркально» оставляет рисунок внутри листа (X = ширина − x), «Направление» отправляет отрицательные координаты (X = −x, Y = −y) и работает без G92. У повёрнутых страниц ширина и высота меняются местами — проверьте поле плоттера.':
       'The origin is the top-left corner of the sheet. “Mirror” keeps the drawing inside the sheet (X = width − x); “Direction” sends negative coordinates (X = −x, Y = −y) and works without G92. Rotated pages swap width and height; check the plotter field.',
     'Папка данных': 'Data folder',
+    'Сохранить настройки': 'Save settings',
+    'Открыть настройки': 'Open settings',
     'Сбросить настройки': 'Reset settings',
+    'Настройки сохранены в файл': 'Settings saved to file',
+    'Настройки загружены': 'Settings loaded',
+    'Нужен JSON-файл настроек.': 'Choose a settings JSON file.',
+    'Файл настроек слишком большой.': 'The settings file is too large.',
+    'Не удалось прочитать JSON настроек.': 'Could not read the settings JSON.',
+    'В файле нет настроек Handwrite-plot.': 'The file contains no Handwrite-plot settings.',
     'Предпросмотр': 'Preview',
     'Лист 1': 'Page 1',
     'Загрузите документ, чтобы увидеть раскладку': 'Load a document to see the layout',
@@ -212,6 +222,8 @@
     'Помощь': 'Help',
     'Добавить варианты': 'Add variants',
     'Удалить шрифт': 'Delete font',
+    'Сохранить все настройки в JSON-файл': 'Save all settings to a JSON file',
+    'Загрузить настройки из JSON-файла': 'Load settings from a JSON file',
     'Открыть папку с данными': 'Open the data folder',
     'Закрыть Handwrite-plot': 'Close Handwrite-plot',
     'Выключить приложение': 'Close the application',
@@ -282,6 +294,8 @@
     if (m) return preserveSpace(raw, `Variants added for “${m[1]}”`);
     m = key.match(/^Удалить шрифт «(.*)»\?$/);
     if (m) return preserveSpace(raw, `Delete font “${m[1]}”?`);
+    m = key.match(/^Настройки загружены, но шрифт «(.*)» не найден\.$/);
+    if (m) return preserveSpace(raw, `Settings loaded, but font “${m[1]}” was not found.`);
     m = key.match(/^Лист (\d+)$/);
     if (m) return preserveSpace(raw, `Page ${m[1]}`);
     m = key.match(/^Лист (\d+) ·/);

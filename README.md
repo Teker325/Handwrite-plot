@@ -20,14 +20,14 @@ Russian documentation: [README.ru.md](README.ru.md).
 
 ## Editions
 
-The repository contains the **GitHub edition**: it ships only **Czizh Pen** and
-**Hershey Sans**. The author's private handwriting fonts (Nikita 4, Nikita 5,
-Zahar, Dima) are not committed.
+The repository contains the **GitHub edition**: it ships only **Czizh Pen**,
+**Czizh Pen 2** and **Hershey Sans**. The author's private handwriting fonts
+(Nikita 4, Nikita 5, Zahar, Zahar 2, Dima) are not committed.
 
 The **personal edition** is assembled locally by `build-personal.ps1`. It seeds
-those four fonts into the portable `data/fonts` folder and produces separate
-portable and installer files. Personal fonts live in `personal/fonts`, which is
-excluded by `.gitignore`.
+those five fonts (with their variants) into the portable `data/fonts` folder and
+produces separate portable and installer files. Personal fonts live in
+`personal/fonts`, which is excluded by `.gitignore`.
 
 ## Downloads
 
@@ -47,10 +47,14 @@ stored next to the app in `resources\Handwrite-server\data`.
   frame and printed ruling lines.
 - **Ruling** — line count, pitch, x-height, first baseline, automatic pitch and
   an optional blank offset at the top of the first page.
-- **Handwriting** — two bundled SVG fonts plus custom font upload; jitter,
-  slant, letter/word spacing, joins, glyph variants, paragraphs, hyphenation
-  and alignment. Custom fonts can be removed from the list, and a variants
-  JSON can be uploaded for an individual custom font.
+- **Handwriting** — three bundled SVG fonts (Czizh Pen, Czizh Pen 2 and Hershey
+  Sans) plus custom font upload; jitter, slant, letter/word spacing, joins,
+  glyph variants, paragraphs, hyphenation and alignment. Custom fonts can be
+  removed from the list, and a variants JSON can be uploaded for an individual
+  custom font.
+- **Settings presets** — save and load all creation settings (selected font,
+  sheet, ruling, handwriting, plotter parameters, export formats, page range) in
+  a single JSON file.
 - **Line filling** — each line is tracked by fractions of a millimetre so it
   reaches the right margin; the last paragraph line is not stretched. Genuinely
   short lines stay ragged instead of spreading a few letters across the page.
@@ -74,10 +78,12 @@ stored next to the app in `resources\Handwrite-server\data`.
 
 ### Fonts
 
-The release includes two fonts:
+The release includes three fonts:
 
 - **Czizh Pen** — handwritten single-line font with Latin, Cyrillic, digits,
   punctuation and glyph variants.
+- **Czizh Pen 2** — updated handwritten Czizh Pen font with expanded glyph
+  variants.
 - **Hershey Sans** — technical single-line font for Latin and digits. It is
   deliberately **Latin-only**; Cyrillic is not added to it.
 
