@@ -26,5 +26,9 @@ Handwrite-plot-personal-*-portable.zip
 Handwrite-plot-source.zip
 Handwrite-plot-*-source.zip
 Handwrite-plot-personal-*-source.zip
+Handwrite-plot-*-linux-*.tar.gz
+Handwrite-plot-personal-*-linux-*.tar.gz
+*.AppImage
+*.deb
 .DS_Store
 Thumbs.db

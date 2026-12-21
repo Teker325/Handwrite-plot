@@ -1,9 +1,9 @@
 # Handwrite-plot
 
-A local Windows application that turns DOCX/PDF files into handwritten pages
-for a pen plotter. Page format, ruled grid, handwriting style and G-code are
-configured in one window; the preview updates instantly; the output is SVG,
-G-code, PDF and ZIP.
+A local desktop application (Windows and Linux) that turns DOCX/PDF files into
+handwritten pages for a pen plotter. Page format, ruled grid, handwriting style
+and G-code are configured in one window; the preview updates instantly; the
+output is SVG, G-code, PDF and ZIP.
 
 Handwrite-plot runs as a standalone Electron window. A local Python server is
 started inside the app, so no browser tab or address bar is involved.
@@ -31,13 +31,25 @@ produces separate portable and installer files. Personal fonts live in
 
 ## Downloads
 
+### Windows (x64)
+
 - `Handwrite-plot-1.0.2-portable.zip` — unpack and run `Handwrite-plot.exe`.
 - `Handwrite-plot-1.0.2-setup.exe` — Windows installer.
+
+### Linux (x86_64)
+
+- `Handwrite-plot-1.0.2-linux-x64.tar.gz` — portable Linux archive; unpack and run `./run-handwrite-plot.sh`.
+- `Handwrite-plot-1.0.2-x86_64.AppImage` — single-file AppImage (`chmod +x` and run).
+- `Handwrite-plot-1.0.2-amd64.deb` — Debian / Ubuntu package (`sudo apt install ./Handwrite-plot-1.0.2-amd64.deb`).
+
+### Source
+
 - `Handwrite-plot-1.0.2-source.zip` — the complete source archive.
 
-The installer places the app in `%LOCALAPPDATA%\Programs\Handwrite-plot`, so
-its data directory is writable. Documents, custom fonts and generated pages are
-stored next to the app in `resources\Handwrite-server\data`.
+On Windows, the installer places the app in `%LOCALAPPDATA%\Programs\Handwrite-plot`,
+and portable builds keep `data` in `resources\Handwrite-server\data`. On Linux,
+portable `.tar.gz` builds keep `data` inside the unpacked folder, while `.deb`
+and `.AppImage` builds store user data in `~/.config/Handwrite-plot/data`.
 
 ## Features
 
@@ -105,12 +117,24 @@ npm.cmd --prefix electron install
 ```
 
 `build.ps1` builds the Python sidecar, the Electron app, the portable ZIP and
-the installer (when Inno Setup is installed).
+the installer (when Inno Setup is installed) on Windows.
+
+On Linux (x86_64):
+
+```bash
+python3 -m pip install -r requirements.txt -r requirements-build.txt
+npm --prefix electron install
+./build-linux.sh
+```
+
+`build-linux.sh` builds the Linux Python sidecar, Electron app, portable
+`.tar.gz`, `.deb` package, and (when `appimagetool` is present) `.AppImage`.
 
 For a plain local server without Electron:
 
 ```powershell
-.\run.ps1
+.\run.ps1   # Windows
+./run.sh    # Linux
 ```
 
 The app opens at `http://127.0.0.1:8765`.

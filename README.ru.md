@@ -4,8 +4,9 @@
 плоттера. Настройки листа, сетки, почерка и G-code меняются в одном окне;
 предпросмотр обновляется сразу; на выходе — SVG, G-code, PDF и ZIP.
 
-Приложение работает на Windows 11 x64 в отдельном окне Electron. Внутри
-запускается локальный Python-сервер; браузер и адресная строка не нужны.
+Приложение работает на **Windows x64** и **Linux x86_64** в отдельном окне
+Electron. Внутри запускается локальный Python-сервер; браузер и адресная строка
+не нужны.
 
 ![Интерфейс Handwrite-plot](docs/screenshot.png)
 
@@ -28,14 +29,25 @@
 
 ## Готовые сборки
 
+### Windows (x64)
+
 - `Handwrite-plot-1.0.2-portable.zip` — распаковать и запустить `Handwrite-plot.exe`.
-- `Handwrite-plot-1.0.2-setup.exe` — установщик.
+- `Handwrite-plot-1.0.2-setup.exe` — установщик Windows.
+
+### Linux (x86_64)
+
+- `Handwrite-plot-1.0.2-linux-x64.tar.gz` — портативный архив Linux; распаковать и запустить `./run-handwrite-plot.sh`.
+- `Handwrite-plot-1.0.2-x86_64.AppImage` — один исполняемый файл AppImage (`chmod +x` и запуск).
+- `Handwrite-plot-1.0.2-amd64.deb` — пакет для Debian / Ubuntu / Mint (`sudo apt install ./Handwrite-plot-1.0.2-amd64.deb`).
+
+### Исходники
+
 - `Handwrite-plot-1.0.2-source.zip` — исходники одним архивом.
 
-В установщике приложение ставится в
-`%LOCALAPPDATA%\Programs\Handwrite-plot`, поэтому папка данных доступна для
-записи. Все документы, шрифты и готовые листы лежат рядом с программой:
-`resources\Handwrite-server\data`.
+На Windows установщик ставит программу в `%LOCALAPPDATA%\Programs\Handwrite-plot`,
+а данные хранятся в `resources\Handwrite-server\data`. На Linux портативная
+сборка `.tar.gz` хранит `data` внутри своей папки, а `.deb` и `.AppImage` — в
+`~/.config/Handwrite-plot/data`.
 
 ## Возможности
 
@@ -83,12 +95,24 @@ npm.cmd --prefix electron install
 ```
 
 `build.ps1` собирает Python-sidecar, Electron-приложение, portable ZIP и
-установщик (если установлен Inno Setup).
+установщик (если установлен Inno Setup) для Windows.
+
+На Linux (x86_64):
+
+```bash
+python3 -m pip install -r requirements.txt -r requirements-build.txt
+npm --prefix electron install
+./build-linux.sh
+```
+
+`build-linux.sh` собирает Python-sidecar, Electron-приложение, портативный
+архив `.tar.gz`, пакет `.deb` и (при наличии `appimagetool`) `.AppImage`.
 
 Для обычного локального сервера без Electron:
 
 ```powershell
-.\run.ps1
+.\run.ps1   # Windows
+./run.sh    # Linux
 ```
 
 Приложение откроется на `http://127.0.0.1:8765`.

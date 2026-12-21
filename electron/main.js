@@ -11,6 +11,8 @@ process.on('unhandledRejection', (e) => log('REJECT', e && e.stack || e));
 log('start', process.execPath, 'runAsNode=', process.env.ELECTRON_RUN_AS_NODE);
 
 const APP_NAME = 'Handwrite-plot';
+const IS_WIN = process.platform === 'win32';
+const SERVER_BIN = IS_WIN ? 'Handwrite-server.exe' : 'Handwrite-server';
 let server = null;
 let win = null;
 let serverData = null;
@@ -28,26 +30,90 @@ function freePort() {
 }
 
 function findPython(root) {
-  const candidates = [
-    process.env.HANDWRITE_PYTHON,
-    path.join(root, '.venv', 'Scripts', 'python.exe'),
-    path.join(path.dirname(root), '.venv', 'Scripts', 'python.exe'),
-    path.join(os.homedir(), '.dsh', 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'python', 'python.exe'),
-  ].filter(Boolean);
-  for (const c of candidates) {
+  const candidates = IS_WIN
+    ? [
+        process.env.HANDWRITE_PYTHON,
+        path.join(root, '.venv', 'Scripts', 'python.exe'),
+        path.join(path.dirname(root), '.venv', 'Scripts', 'python.exe'),
+        path.join(os.homedir(), '.dsh', 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'python', 'python.exe'),
+      ]
+    : [
+        process.env.HANDWRITE_PYTHON,
+        path.join(root, '.venv', 'bin', 'python3'),
+        path.join(root, '.venv', 'bin', 'python'),
+        path.join(path.dirname(root), '.venv', 'bin', 'python3'),
+        path.join(path.dirname(root), '.venv', 'bin', 'python'),
+      ];
+  for (const c of candidates.filter(Boolean)) {
     if (fs.existsSync(c)) return c;
   }
-  return 'python';
+  return IS_WIN ? 'python' : 'python3';
+}
+
+function ensureExecutable(binPath) {
+  if (IS_WIN) return;
+  try {
+    const st = fs.statSync(binPath);
+    if ((st.mode & 0o111) === 0) fs.chmodSync(binPath, st.mode | 0o755);
+  } catch (_) { /* read-only mount already has +x */ }
+}
+
+function isWritableDir(dir) {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const probe = path.join(dir, `.write_probe_${process.pid}`);
+    fs.writeFileSync(probe, '');
+    fs.unlinkSync(probe);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function seedBundledFonts(bundledDataDir, targetDataDir) {
+  try {
+    const srcFonts = path.join(bundledDataDir, 'fonts');
+    if (!fs.existsSync(srcFonts)) return;
+    const dstFonts = path.join(targetDataDir, 'fonts');
+    fs.mkdirSync(dstFonts, { recursive: true });
+    for (const name of fs.readdirSync(srcFonts)) {
+      const srcFile = path.join(srcFonts, name);
+      const dstFile = path.join(dstFonts, name);
+      if (!fs.existsSync(dstFile) && fs.statSync(srcFile).isFile()) {
+        fs.copyFileSync(srcFile, dstFile);
+      }
+    }
+  } catch (_) { /* ignore */ }
+}
+
+function resolveDataDir(preferredDir) {
+  if (process.env.HANDWRITE_DATA) {
+    fs.mkdirSync(process.env.HANDWRITE_DATA, { recursive: true });
+    return process.env.HANDWRITE_DATA;
+  }
+  // AppImage mounts its resources in a temporary read-only /tmp/.mount_* directory,
+  // and .deb installs into /opt/Handwrite-plot (root-owned). Fall back to userData
+  // (~/.config/Handwrite-plot/data on Linux) whenever preferredDir is read-only
+  // or inside an ephemeral AppImage mount.
+  if (!process.env.APPIMAGE && isWritableDir(preferredDir)) {
+    return preferredDir;
+  }
+  const fallback = path.join(app.getPath('userData'), 'data');
+  fs.mkdirSync(fallback, { recursive: true });
+  seedBundledFonts(preferredDir, fallback);
+  return fallback;
 }
 
 function serverCommand() {
-  const packaged = path.join(process.resourcesPath, 'Handwrite-server', 'Handwrite-server.exe');
+  const packaged = path.join(process.resourcesPath, 'Handwrite-server', SERVER_BIN);
   if (app.isPackaged && fs.existsSync(packaged)) {
+    ensureExecutable(packaged);
     return { cmd: packaged, cwd: path.dirname(packaged), data: path.join(path.dirname(packaged), 'data') };
   }
   const root = path.join(__dirname, '..');
-  const source = path.join(root, 'dist-server', 'Handwrite-server', 'Handwrite-server.exe');
+  const source = path.join(root, 'dist-server', 'Handwrite-server', SERVER_BIN);
   if (process.env.HANDWRITE_USE_DIST === '1' && fs.existsSync(source)) {
+    ensureExecutable(source);
     return { cmd: source, cwd: path.dirname(source), data: path.join(path.dirname(source), 'data') };
   }
   const py = findPython(root);
@@ -73,8 +139,7 @@ async function waitHealth(port, timeoutMs = 30000) {
 
 async function startServer() {
   const info = serverCommand();
-  serverData = process.env.HANDWRITE_DATA || info.data;
-  fs.mkdirSync(serverData, { recursive: true });
+  serverData = resolveDataDir(info.data);
   for (let attempt = 1; attempt <= 3; attempt++) {
     const port = await freePort();
     let earlyExit = null;
@@ -133,7 +198,7 @@ async function createWindow() {
     show: false,
     backgroundColor: '#0b0f15',
     title: APP_NAME,
-    icon: path.join(__dirname, '..', 'assets', 'app.ico'),
+    icon: path.join(__dirname, '..', 'assets', IS_WIN ? 'app.ico' : 'app.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

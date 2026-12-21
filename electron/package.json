@@ -6,7 +6,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "package": "electron-packager . Handwrite-plot --platform=win32 --arch=x64 --out=../dist-electron --overwrite --icon=../assets/app.ico --extra-resource=../dist-server/Handwrite-server --asar"
+    "package": "electron-packager . Handwrite-plot --platform=win32 --arch=x64 --out=../dist-electron --overwrite --icon=../assets/app.ico --extra-resource=../dist-server/Handwrite-server --asar",
+    "package:linux": "electron-packager . Handwrite-plot --platform=linux --arch=x64 --out=../dist-electron --overwrite --icon=../assets/app.png --extra-resource=../dist-server/Handwrite-server --asar"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
