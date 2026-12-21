@@ -680,6 +680,69 @@ class EngineTests(unittest.TestCase):
             # 1 line stroke + 1 spiral dot loop
             self.assertEqual(len(placed), 2)
 
+    def test_archive_and_page_axis_inversion_filenames(self):
+        import server
+
+        self.assertEqual(
+            server.archive_filename("Лекция №1 (итог).docx"),
+            "handwrite-Лекция №1 (итог)-archive.zip",
+        )
+        self.assertEqual(
+            server.archive_filename('bad:name*with?chars.pdf'),
+            "handwrite-bad name with chars-archive.zip",
+        )
+        self.assertEqual(
+            server.archive_filename(r"C:\folder\sub/report.docx"),
+            "handwrite-report-archive.zip",
+        )
+        self.assertEqual(server.archive_filename(""), "handwrite-document-archive.zip")
+
+        self.assertEqual(server.page_filename_base(1, {"flip_x": False, "flip_y": False}), "page-01")
+        self.assertEqual(server.page_filename_base(2, {"flip_x": True, "flip_y": False}), "page-02-inv-X")
+        self.assertEqual(server.page_filename_base(3, {"flip_x": False, "flip_y": True}), "page-03-inv-Y")
+        self.assertEqual(server.page_filename_base(4, {"flip_x": True, "flip_y": True}), "page-04-inv-X-Y")
+        for fn in ("page_01.svg", "page-01.gcode", "page-01-inv-X.gcode",
+                   "page-02-inv-Y.pdf", "page-03-inv-X-Y.gcode"):
+            self.assertTrue(server.PAGE_FILE_RE.match(fn), fn)
+
+    def test_job_buffer_pruning_and_deletion(self):
+        import json
+        import tempfile
+        import time
+        import server
+
+        old_jobs = server.JOBS
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                server.JOBS = td
+                jids = []
+                for idx in range(7):
+                    jid = f"{idx + 1:032x}"
+                    jids.append(jid)
+                    d = os.path.join(td, jid)
+                    os.makedirs(d, exist_ok=True)
+                    with open(os.path.join(d, "manifest.json"), "w", encoding="utf-8") as f:
+                        json.dump({"id": jid, "status": "done", "doc": {"filename": f"doc{idx}.docx"}, "pages": []}, f)
+                    ts = time.time() - (10 - idx) * 10
+                    os.utime(d, (ts, ts))
+
+                removed = server.prune_job_buffer(max_jobs=5)
+                self.assertEqual(removed, 2)
+                remaining = [j["id"] for j in server.list_jobs()]
+                self.assertEqual(len(remaining), 5)
+                self.assertNotIn(jids[0], remaining)
+                self.assertNotIn(jids[1], remaining)
+                self.assertIn(jids[-1], remaining)
+
+                server.delete_job(jids[-1])
+                self.assertEqual(len(server.list_jobs()), 4)
+
+                cleared = server.clear_jobs()
+                self.assertEqual(cleared, 4)
+                self.assertEqual(server.list_jobs(), [])
+        finally:
+            server.JOBS = old_jobs
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -93,9 +93,14 @@ try:
     KEEP_DAYS = max(0.0, float(os.environ.get("HANDWRITE_KEEP_DAYS", "30")))
 except ValueError:
     KEEP_DAYS = 30.0
+# Keep at most this many finished jobs in data/jobs (0 = unlimited).
+try:
+    MAX_JOBS = max(0, int(os.environ.get("HANDWRITE_MAX_JOBS", "5")))
+except ValueError:
+    MAX_JOBS = 5
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 ID_RE = re.compile(r"^[a-f0-9]{32}$")
-PAGE_FILE_RE = re.compile(r"^page_\d{1,3}\.(svg|gcode|pdf|png)$")
+PAGE_FILE_RE = re.compile(r"^page[_-]\d{1,3}(?:-inv-(?:X|Y|X-Y))?\.(svg|gcode|pdf|png)$")
 JOB_FILE_RE = re.compile(r"^(archive\.zip|all_pages\.pdf|manifest\.json|settings\.json)$")
 
 BUILTINS = [
@@ -359,6 +364,156 @@ def py_escape(s: str):
             .replace('"', "&quot;"))
 
 
+def safe_doc_stem(filename: str | None) -> str:
+    """Turn a source document filename into a safe, readable stem for archive names."""
+    base = os.path.basename(str(filename or "").replace("\\", "/"))
+    stem = os.path.splitext(base)[0]
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", stem)
+    stem = re.sub(r"\s+", " ", stem).strip(" .-_")
+    if len(stem) > 80:
+        stem = stem[:80].rstrip(" .-_")
+    return stem or "document"
+
+
+def archive_filename(doc_filename: str | None) -> str:
+    return f"handwrite-{safe_doc_stem(doc_filename)}-archive.zip"
+
+
+def all_pdf_filename(doc_filename: str | None) -> str:
+    return f"handwrite-{safe_doc_stem(doc_filename)}-all-pages.pdf"
+
+
+def page_filename_base(page_no: int, transform: dict | None = None) -> str:
+    """Build page file stem, tagging inverted plotter axes (e.g. page-01-inv-X-Y)."""
+    inv = []
+    if transform and transform.get("flip_x"):
+        inv.append("X")
+    if transform and transform.get("flip_y"):
+        inv.append("Y")
+    base = f"page-{page_no:02d}"
+    if inv:
+        base += "-inv-" + "-".join(inv)
+    return base
+
+
+def _dir_size(path: str) -> int:
+    total = 0
+    for root, _dirs, files in os.walk(path):
+        for fn in files:
+            try:
+                total += os.path.getsize(os.path.join(root, fn))
+            except OSError:
+                pass
+    return total
+
+
+def prune_job_buffer(max_jobs=None, keep_ids=None) -> int:
+    """Keep at most ``max_jobs`` finished jobs in data/jobs, deleting oldest ones."""
+    limit = MAX_JOBS if max_jobs is None else max(0, int(max_jobs))
+    if not limit:
+        return 0
+    keep = set(keep_ids or ())
+    candidates = []
+    try:
+        names = os.listdir(JOBS)
+    except OSError:
+        return 0
+    for name in names:
+        if not ID_RE.match(name):
+            continue
+        d = os.path.join(JOBS, name)
+        if not os.path.isdir(d):
+            continue
+        job = load_job(name)
+        status = (job or {}).get("status")
+        if status in ("queued", "running") or name in keep:
+            continue
+        try:
+            mtime = os.path.getmtime(d)
+        except OSError:
+            mtime = 0.0
+        candidates.append((mtime, name, d))
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    removed = 0
+    for _mtime, _name, d in candidates[limit:]:
+        shutil.rmtree(d, ignore_errors=True)
+        removed += 1
+    return removed
+
+
+def list_jobs() -> list[dict]:
+    """List saved jobs in data/jobs, newest first."""
+    items = []
+    try:
+        names = os.listdir(JOBS)
+    except OSError:
+        return items
+    for name in names:
+        if not ID_RE.match(name):
+            continue
+        d = os.path.join(JOBS, name)
+        if not os.path.isdir(d):
+            continue
+        job = load_job(name)
+        if not job:
+            continue
+        try:
+            mtime = os.path.getmtime(d)
+        except OSError:
+            mtime = 0.0
+        doc = job.get("doc") or {}
+        font = job.get("font") or {}
+        archive_file = job.get("archive_file") or "archive.zip"
+        has_zip = os.path.isfile(os.path.join(d, archive_file)) or os.path.isfile(os.path.join(d, "archive.zip"))
+        items.append((mtime, {
+            "id": name,
+            "status": job.get("status") or "done",
+            "created": job.get("created") or "",
+            "finished": job.get("finished") or "",
+            "doc_name": doc.get("filename") or "",
+            "font_name": font.get("name") or "",
+            "pages_count": len(job.get("pages") or []),
+            "archive": f"/api/jobs/{name}/archive.zip" if has_zip else None,
+            "archive_name": job.get("archive_name") or archive_filename(doc.get("filename")),
+            "size_bytes": _dir_size(d),
+        }))
+    items.sort(key=lambda item: item[0], reverse=True)
+    return [item[1] for item in items]
+
+
+def delete_job(jid: str) -> bool:
+    if not ID_RE.match(jid or ""):
+        raise engine.EngineError("Недопустимый идентификатор работы.")
+    d = job_dir(jid)
+    if not os.path.isdir(d):
+        raise engine.EngineError("Работа не найдена.")
+    job = load_job(jid)
+    if job and job.get("status") in ("queued", "running"):
+        raise engine.EngineError("Нельзя удалить работу, пока она выполняется.")
+    shutil.rmtree(d, ignore_errors=True)
+    return True
+
+
+def clear_jobs() -> int:
+    removed = 0
+    try:
+        names = os.listdir(JOBS)
+    except OSError:
+        return 0
+    for name in names:
+        if not ID_RE.match(name):
+            continue
+        d = os.path.join(JOBS, name)
+        if not os.path.isdir(d):
+            continue
+        job = load_job(name)
+        if job and job.get("status") in ("queued", "running"):
+            continue
+        shutil.rmtree(d, ignore_errors=True)
+        removed += 1
+    return removed
+
+
 def prune_old_data(days=None):
     """Remove uploads and jobs older than KEEP_DAYS (0 = keep forever)."""
     days = KEEP_DAYS if days is None else days
@@ -472,7 +627,7 @@ def run_job(jid, doc_id, font_id, cfg, page_spec, formats):
                "ink_mm": 0.0, "lifts": 0, "est_sec": 0.0}
         for i, no in enumerate(selected):
             r = engine.render_page(prepared, no)
-            base = f"page_{no:02d}"
+            base = page_filename_base(no, r.get("transform"))
             entry = {"n": no, "files": {}, "stats": r["stats"],
                      "page_w": r["page_w"], "page_h": r["page_h"],
                      "orientation": r["transform"]}
@@ -533,6 +688,7 @@ def run_job(jid, doc_id, font_id, cfg, page_spec, formats):
             except Exception:
                 pass
 
+        zip_name = archive_filename(doc.get("filename"))
         if formats.get("zip", True):
             settings = {
                 "document": doc,
@@ -542,7 +698,7 @@ def run_job(jid, doc_id, font_id, cfg, page_spec, formats):
                 "created": now(),
                 "generator": "PERO / handwriting-plotter",
             }
-            with zipfile.ZipFile(os.path.join(d, "archive.zip"), "w",
+            with zipfile.ZipFile(os.path.join(d, zip_name), "w",
                                  compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
                 for p in made:
                     for fn in p["files"].values():
@@ -553,9 +709,10 @@ def run_job(jid, doc_id, font_id, cfg, page_spec, formats):
                 z.writestr("README.txt", (
                     "PERO - рукописные листы для перьевого плоттера\n"
                     "================================================\n\n"
-                    "page_XX.svg    - векторный лист, 1 мм = 1 единица SVG\n"
-                    "page_XX.gcode  - G-code для плоттера (мм, абсолютные координаты)\n"
-                    "page_XX.pdf    - PDF для печати/проверки\n"
+                    "page-XX.svg    - векторный лист, 1 мм = 1 единица SVG\n"
+                    "page-XX.gcode  - G-code для плоттера (мм, абсолютные координаты)\n"
+                    "page-XX.pdf    - PDF для печати/проверки\n"
+                    "Суффикс -inv-X / -inv-Y / -inv-X-Y обозначает инверсию осей.\n"
                     "all_pages.pdf  - все листы одним PDF\n\n"
                     "G-code: перо поднято Z=%.2f, опущено Z=%.2f, XY F%d, Z F%d.\n"
                     "Ориентация страниц уже учтена в координатах: инверсии X/Y\n"
@@ -571,10 +728,15 @@ def run_job(jid, doc_id, font_id, cfg, page_spec, formats):
             job["progress"] = 1.0
             job["message"] = "Готово"
             job["finished"] = now()
-            job["archive"] = "/api/jobs/%s/archive.zip" % jid
+            if formats.get("zip", True) and os.path.exists(os.path.join(d, zip_name)):
+                job["archive"] = "/api/jobs/%s/archive.zip" % jid
+                job["archive_file"] = zip_name
+                job["archive_name"] = zip_name
             if os.path.exists(os.path.join(d, "all_pages.pdf")):
                 job["all_pdf"] = "/api/jobs/%s/all_pages.pdf" % jid
+                job["all_pdf_name"] = all_pdf_filename(doc.get("filename"))
             save_job(job)
+            prune_job_buffer(keep_ids={jid})
     except Exception as exc:  # noqa: BLE001
         traceback.print_exc()
         with LOCK:
@@ -584,6 +746,7 @@ def run_job(jid, doc_id, font_id, cfg, page_spec, formats):
             job["error"] = str(exc)
             job["message"] = "Ошибка генерации"
             save_job(job)
+            prune_job_buffer(keep_ids={jid})
 
 
 # -------------------------------------------------------------------- server
@@ -628,6 +791,9 @@ class Handler(BaseHTTPRequestHandler):
         headers = {}
         if download_name:
             ascii_name = re.sub(r"[^A-Za-z0-9_.-]", "_", download_name)
+            if not re.search(r"[A-Za-z0-9]", os.path.splitext(ascii_name)[0]):
+                ext = os.path.splitext(download_name)[1] or ""
+                ascii_name = "handwrite-archive" + ext
             headers["Content-Disposition"] = (
                 f"attachment; filename=\"{ascii_name}\"; "
                 f"filename*=UTF-8''{quote(download_name, safe='')}"
@@ -732,6 +898,10 @@ class Handler(BaseHTTPRequestHandler):
                 meta = doc_meta(m.group(1))
                 return self.send_json({"ok": True, "doc": meta} if meta else
                                       {"ok": False, "error": "Документ не найден"}, 200 if meta else 404)
+            if path == "/api/jobs":
+                with LOCK:
+                    jobs = list_jobs()
+                return self.send_json({"ok": True, "jobs": jobs, "max_jobs": MAX_JOBS})
             m = re.match(r"^/api/jobs/([a-f0-9]{32})$", path)
             if m:
                 with LOCK:
@@ -739,7 +909,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not job:
                     return self.send_error_json("Задание не найдено", 404)
                 return self.send_json({"ok": True, "job": self.public_job(job)})
-            m = re.match(r"^/api/jobs/([a-f0-9]{32})/pages/(page_\d{1,3}\.(?:svg|gcode|pdf|png))$", path)
+            m = re.match(r"^/api/jobs/([a-f0-9]{32})/pages/(page[_-]\d{1,3}(?:-inv-(?:X|Y|X-Y))?\.(?:svg|gcode|pdf|png))$", path)
             if m:
                 jid, name = m.groups()
                 if not PAGE_FILE_RE.match(name):
@@ -750,7 +920,20 @@ class Handler(BaseHTTPRequestHandler):
                 jid, name = m.groups()
                 if not JOB_FILE_RE.match(name):
                     return self.send_error_json("Недопустимое имя", 400)
-                label = "pero_" + jid[:6] + "_" + name
+                with LOCK:
+                    job = load_job(jid) or {}
+                doc_name = (job.get("doc") or {}).get("filename")
+                if name == "archive.zip":
+                    disk_name = job.get("archive_file") or "archive.zip"
+                    fpath = path_in(JOBS, jid, disk_name)
+                    if not os.path.isfile(fpath):
+                        fpath = path_in(JOBS, jid, "archive.zip")
+                    label = job.get("archive_name") or archive_filename(doc_name)
+                    return self.send_file(fpath, label)
+                if name == "all_pages.pdf":
+                    label = job.get("all_pdf_name") or all_pdf_filename(doc_name)
+                    return self.send_file(path_in(JOBS, jid, name), label)
+                label = f"handwrite-{safe_doc_stem(doc_name)}-{name}"
                 return self.send_file(path_in(JOBS, jid, name), label)
             return self.send_error_json("Страница не найдена", 404)
         except engine.EngineError as exc:
@@ -769,6 +952,17 @@ class Handler(BaseHTTPRequestHandler):
             m = re.match(r"^/api/fonts/([a-f0-9]{32})$", path)
             if m:
                 return self.api_font_delete(m.group(1))
+            if path == "/api/jobs":
+                with LOCK:
+                    removed = clear_jobs()
+                    jobs = list_jobs()
+                return self.send_json({"ok": True, "removed": removed, "jobs": jobs})
+            m = re.match(r"^/api/jobs/([a-f0-9]{32})$", path)
+            if m:
+                with LOCK:
+                    delete_job(m.group(1))
+                    jobs = list_jobs()
+                return self.send_json({"ok": True, "deleted": m.group(1), "jobs": jobs})
             return self.send_error_json("Страница не найдена", 404)
         except engine.EngineError as exc:
             return self.send_error_json(exc, 400)
@@ -1059,6 +1253,9 @@ def main():
         removed = prune_old_data()
         if removed:
             print(f"pruned {removed} old upload/job folders (HANDWRITE_KEEP_DAYS={KEEP_DAYS:g})")
+        trimmed = prune_job_buffer()
+        if trimmed:
+            print(f"pruned {trimmed} excess job folders (HANDWRITE_MAX_JOBS={MAX_JOBS})")
     except Exception:  # noqa: BLE001
         traceback.print_exc()
     httpd = None

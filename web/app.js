@@ -193,6 +193,7 @@ async function init() {
     return;
   }
   await loadFonts();
+  refreshJobsHistory();
   const params = new URLSearchParams(location.search);
   let qOrientation = false;
   if (params.has('rotate')) {
@@ -418,8 +419,12 @@ function bindUI() {
     if (window.handwrite?.openData) window.handwrite.openData();
     else window.pywebview?.api?.open_data?.();
   });
-  $('#btnResult').addEventListener('click', () => {
-    if (state.lastJob) openModal('resultModal');
+  $('#btnResult').addEventListener('click', async () => {
+    if (!state.lastJob) {
+      $('#resultBody').innerHTML = '<div class="jobs-history" id="jobsHistory"></div>';
+    }
+    openModal('resultModal');
+    await refreshJobsHistory();
   });
 
   // modal close
@@ -817,6 +822,7 @@ async function uploadVariants(font, file) {
       body: JSON.stringify({ filename: file.name, data })
     });
     await loadFonts();
+  refreshJobsHistory();
     selectFont(font.id);
     toast(`Варианты для «${font.name}» добавлены`);
   } catch (e) {
@@ -831,6 +837,7 @@ async function deleteFont(font) {
   try {
     await api(`/api/fonts/${font.id}`, { method: 'DELETE' });
     await loadFonts();
+  refreshJobsHistory();
     saveConfig();
     schedulePreview(30);
     toast(`Шрифт «${font.name}» удалён`);
@@ -856,6 +863,7 @@ async function uploadFont(file) {
       method: 'POST', body: JSON.stringify({ filename: file.name, data })
     });
     await loadFonts();
+  refreshJobsHistory();
     selectFont(res.font.id);
     toast(`Шрифт «${res.font.name}» добавлен`);
   } catch (e) {
@@ -1246,23 +1254,33 @@ async function pollJob(id) {
   }
 }
 
+function fileBaseName(url) {
+  const clean = String(url || '').split('?')[0];
+  return clean.slice(clean.lastIndexOf('/') + 1);
+}
+
 function renderResult(job) {
   $('#btnResult').hidden = false;
   $('#resultInline').hidden = false;
   const pages = job.pages || [];
   const stats = job.stats || {};
   const zip = job.archive;
+  const zipName = job.archive_name || '';
   const allPdf = job.all_pdf;
+  const allPdfName = job.all_pdf_name || '';
   $('#resultInline').innerHTML = `
     <span class="check-badge">✓</span>
     <div class="result-copy">
       <h4>Готово: ${pages.length} ${plural(pages.length, 'лист', 'листа', 'листов')}</h4>
       <p>${fmt(stats.chars)} знаков · ${fmt(stats.lifts)} подъёмов · ${fmt((stats.ink_mm || 0) / 1000, 1)} м линии</p>
     </div>
-    ${zip ? `<a class="primary-btn" href="${zip}" download>Скачать ZIP</a>` : ''}
+    ${zip ? `<a class="primary-btn" href="${zip}" download="${escapeHtml(zipName)}">Скачать ZIP</a>` : ''}
     <button class="ghost-btn" id="btnOpenResult">Все файлы</button>
   `;
-  $('#btnOpenResult').addEventListener('click', () => openModal('resultModal'));
+  $('#btnOpenResult').addEventListener('click', () => {
+    openModal('resultModal');
+    refreshJobsHistory();
+  });
 
   const statCards = [
     ['Листов', fmt(stats.pages || pages.length)],
@@ -1274,9 +1292,9 @@ function renderResult(job) {
     const st = p.stats || {};
     const orient = p.orientation?.active ? ' · ' + p.orientation.label : '';
     const links = [];
-    if (p.files?.svg) links.push(`<a class="file-link" href="${p.files.svg}" download>SVG</a>`);
-    if (p.files?.gcode) links.push(`<a class="file-link" href="${p.files.gcode}" download>G-code</a>`);
-    if (p.files?.pdf) links.push(`<a class="file-link" href="${p.files.pdf}" download>PDF</a>`);
+    if (p.files?.svg) links.push(`<a class="file-link" href="${p.files.svg}" download="${escapeHtml(fileBaseName(p.files.svg))}">SVG</a>`);
+    if (p.files?.gcode) links.push(`<a class="file-link" href="${p.files.gcode}" download="${escapeHtml(fileBaseName(p.files.gcode))}">G-code</a>`);
+    if (p.files?.pdf) links.push(`<a class="file-link" href="${p.files.pdf}" download="${escapeHtml(fileBaseName(p.files.pdf))}">PDF</a>`);
     return `
       <div class="page-row">
         <span class="page-num">${String(p.n).padStart(2, '0')}</span>
@@ -1297,16 +1315,112 @@ function renderResult(job) {
       </div>
     </div>
     <div class="result-actions">
-      ${zip ? `<a class="primary-btn" href="${zip}" download>Скачать архив</a>` : ''}
-      ${allPdf ? `<a class="ghost-btn" href="${allPdf}" download>Общий PDF</a>` : ''}
+      ${zip ? `<a class="primary-btn" href="${zip}" download="${escapeHtml(zipName)}">Скачать архив</a>` : ''}
+      ${allPdf ? `<a class="ghost-btn" href="${allPdf}" download="${escapeHtml(allPdfName)}">Общий PDF</a>` : ''}
+      <button class="ghost-btn danger" id="btnDeleteCurrentJob" type="button">Удалить работу</button>
     </div>
     <div class="result-stats">
       ${statCards.map(([label, value]) => `<div class="result-stat"><b>${value}</b><span>${label}</span></div>`).join('')}
     </div>
     <div class="page-list">${rows || '<p class="muted">Нет файлов.</p>'}</div>
+    <div class="jobs-history" id="jobsHistory"></div>
   `;
+  $('#btnDeleteCurrentJob')?.addEventListener('click', () => deleteJobItem(job.id));
+  refreshJobsHistory();
   if (new URLSearchParams(location.search).get('result') === '1') {
     setTimeout(() => openModal('resultModal'), 300);
+  }
+}
+
+async function refreshJobsHistory() {
+  try {
+    const res = await api('/api/jobs');
+    state.jobs = res.jobs || [];
+    state.maxJobs = res.max_jobs ?? 5;
+    if (state.jobs.length > 0) $('#btnResult').hidden = false;
+    else if (!state.lastJob) $('#btnResult').hidden = true;
+    renderJobsHistory();
+  } catch (_) {}
+}
+
+function renderJobsHistory() {
+  const host = $('#jobsHistory');
+  if (!host) return;
+  const jobs = state.jobs || [];
+  const limitNote = state.maxJobs ? `автоочистка: до ${state.maxJobs}` : 'без лимита';
+  const rows = jobs.map(j => {
+    const title = j.doc_name || j.archive_name || j.id.slice(0, 8);
+    const meta = `${j.pages_count || 0} ${plural(j.pages_count || 0, 'лист', 'листа', 'листов')} · ${fmtBytes(j.size_bytes || 0)}`;
+    const zipBtn = j.archive
+      ? `<a class="file-link" href="${j.archive}" download="${escapeHtml(j.archive_name || '')}">ZIP</a>`
+      : '';
+    const delBtn = (j.status === 'running' || j.status === 'queued')
+      ? ''
+      : `<button class="file-link danger" type="button" data-del-job="${escapeHtml(j.id)}">Удалить</button>`;
+    return `
+      <div class="page-row job-item">
+        <div class="page-row-main">
+          <b>${escapeHtml(title)}</b>
+          <span>${escapeHtml(meta)}${j.font_name ? ' · ' + escapeHtml(j.font_name) : ''}</span>
+        </div>
+        <div class="file-links">${zipBtn}${delBtn}</div>
+      </div>`;
+  }).join('');
+
+  host.innerHTML = `
+    <div class="jobs-history-head">
+      <div>
+        <span class="section-label">Сохранённые работы (data/jobs)</span>
+        <span class="jobs-limit">${escapeHtml(limitNote)}</span>
+      </div>
+      ${jobs.length ? '<button class="ghost-btn danger" id="btnClearJobs" type="button">Очистить все</button>' : ''}
+    </div>
+    <div class="page-list">${rows || '<p class="muted">Папка jobs пуста.</p>'}</div>
+  `;
+  host.querySelectorAll('[data-del-job]').forEach(btn => {
+    btn.addEventListener('click', () => deleteJobItem(btn.dataset.delJob));
+  });
+  host.querySelector('#btnClearJobs')?.addEventListener('click', clearAllJobs);
+}
+
+async function deleteJobItem(id) {
+  if (!id) return;
+  try {
+    const res = await api('/api/jobs/' + id, { method: 'DELETE' });
+    state.jobs = res.jobs || [];
+    if (state.lastJob && state.lastJob.id === id) {
+      state.lastJob = null;
+      $('#resultInline').hidden = true;
+      $('#resultBody').innerHTML = '<div class="jobs-history" id="jobsHistory"></div>';
+    }
+    if (!state.jobs.length && !state.lastJob) {
+      $('#btnResult').hidden = true;
+      closeModal('resultModal');
+    } else {
+      renderJobsHistory();
+    }
+    toast('Работа удалена');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function clearAllJobs() {
+  try {
+    const res = await api('/api/jobs', { method: 'DELETE' });
+    state.jobs = res.jobs || [];
+    state.lastJob = null;
+    $('#resultInline').hidden = true;
+    if (!state.jobs.length) {
+      $('#btnResult').hidden = true;
+      closeModal('resultModal');
+    } else {
+      $('#resultBody').innerHTML = '<div class="jobs-history" id="jobsHistory"></div>';
+      renderJobsHistory();
+    }
+    toast(`Удалено работ: ${res.removed || 0}`);
+  } catch (e) {
+    toast(e.message, 'error');
   }
 }
 
