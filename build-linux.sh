@@ -53,7 +53,8 @@ rm -rf "../dist-electron"
 popd >/dev/null
 
 APP_DIR="$ROOT/dist-electron/Handwrite-plot-linux-x64"
-chmod +x "$APP_DIR/Handwrite-plot" "$APP_DIR/resources/Handwrite-server/Handwrite-server"
+chmod -R a+rX "$APP_DIR"
+chmod 0755 "$APP_DIR" "$APP_DIR/Handwrite-plot" "$APP_DIR/resources/Handwrite-server/Handwrite-server"
 
 # Add a sandbox-safe launcher script for Ubuntu 24.04+ / portable folders where
 # chrome-sandbox is not root-owned SUID 4755.
@@ -107,7 +108,7 @@ Exec=/usr/bin/handwrite-plot %U
 Icon=handwrite-plot
 Terminal=false
 Type=Application
-Categories=Graphics;Office;Utility;
+Categories=Office;VectorGraphics;
 StartupWMClass=Handwrite-plot
 EOF
 
@@ -158,6 +159,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 exec "$HERE/run-handwrite-plot.sh" "$@"
 EOF
   chmod 0755 "$APPDIR/AppRun"
+  chmod -R a+rX "$APPDIR"
+  chmod 0755 "$APPDIR"
 
   cat > "$APPDIR/handwrite-plot.desktop" <<'EOF'
 [Desktop Entry]
@@ -168,7 +171,7 @@ Exec=AppRun %U
 Icon=handwrite-plot
 Terminal=false
 Type=Application
-Categories=Graphics;Office;Utility;
+Categories=Office;VectorGraphics;
 StartupWMClass=Handwrite-plot
 EOF
 
