@@ -31,18 +31,18 @@ Electron. Внутри запускается локальный Python-серв
 
 ### Windows (x64)
 
-- `Handwrite-plot-1.0.2-portable.zip` — распаковать и запустить `Handwrite-plot.exe`.
-- `Handwrite-plot-1.0.2-setup.exe` — установщик Windows.
+- `Handwrite-plot-1.0.3-portable.zip` — распаковать и запустить `Handwrite-plot.exe`.
+- `Handwrite-plot-1.0.3-setup.exe` — установщик Windows.
 
 ### Linux (x86_64)
 
-- `Handwrite-plot-1.0.2-linux-x64.tar.gz` — портативный архив Linux; распаковать и запустить `./run-handwrite-plot.sh`.
-- `Handwrite-plot-1.0.2-x86_64.AppImage` — один исполняемый файл AppImage (`chmod +x` и запуск).
-- `Handwrite-plot-1.0.2-amd64.deb` — пакет для Debian / Ubuntu / Mint (`sudo apt install ./Handwrite-plot-1.0.2-amd64.deb`).
+- `Handwrite-plot-1.0.3-linux-x64.tar.gz` — портативный архив Linux; распаковать и запустить `./run-handwrite-plot.sh`.
+- `Handwrite-plot-1.0.3-x86_64.AppImage` — один исполняемый файл AppImage (`chmod +x` и запуск).
+- `Handwrite-plot-1.0.3-amd64.deb` — пакет для Debian / Ubuntu / Mint (`sudo apt install ./Handwrite-plot-1.0.3-amd64.deb`).
 
 ### Исходники
 
-- `Handwrite-plot-1.0.2-source.zip` — исходники одним архивом.
+- `Handwrite-plot-1.0.3-source.zip` — исходники одним архивом.
 
 На Windows установщик ставит программу в `%LOCALAPPDATA%\Programs\Handwrite-plot`,
 а данные хранятся в `resources\Handwrite-server\data`. На Linux портативная

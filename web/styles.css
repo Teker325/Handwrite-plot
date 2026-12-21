@@ -665,14 +665,26 @@ input[type="range"]::-moz-range-thumb {
 
 .toast {
   position: fixed; left: 50%; top: 86px; transform: translate(-50%, -10px);
-  z-index: 200; max-width: min(520px, calc(100vw - 32px));
+  z-index: 200; max-width: min(620px, calc(100vw - 32px));
+  display: inline-flex; align-items: center; gap: 12px;
   background: #1b2635; border: 1px solid #33455b; color: var(--text);
   border-radius: 11px; padding: 10px 15px; font-size: 12px; font-weight: 600;
   box-shadow: 0 18px 40px rgba(0,0,0,.45);
   opacity: 0; pointer-events: none; transition: .22s ease;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.show.has-action { pointer-events: auto; }
 .toast.error { border-color: rgba(240,138,138,.45); color: #ffc4c4; }
+.toast-text { min-width: 0; overflow-wrap: anywhere; }
+.toast-action {
+  flex: 0 0 auto; cursor: pointer;
+  height: 28px; padding: 0 11px; border-radius: 7px;
+  border: 1px solid rgba(224,164,88,.48);
+  background: rgba(224,164,88,.14); color: var(--accent-2);
+  font-size: 11px; font-weight: 700; white-space: nowrap;
+  transition: background .15s ease, border-color .15s ease;
+}
+.toast-action:hover { background: rgba(224,164,88,.26); border-color: rgba(224,164,88,.72); }
 
 /* ---------------------------------------------------------------- responsive */
 

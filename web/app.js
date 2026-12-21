@@ -156,18 +156,49 @@ function fileToBase64(file) {
 }
 
 let toastTimer = null;
-function toast(message, kind = '') {
+function toast(message, kind = '', action = null) {
   const el = $('#toast');
-  el.textContent = message;
-  el.className = 'toast show ' + (kind === 'error' ? 'error' : '');
+  el.textContent = '';
+  const hasAction = Boolean(action && action.label && typeof action.onClick === 'function');
+  if (hasAction) {
+    const span = document.createElement('span');
+    span.className = 'toast-text';
+    span.textContent = message;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => {
+      action.onClick();
+    });
+    el.append(span, btn);
+  } else {
+    el.textContent = message;
+  }
+  const cls = ['toast', 'show'];
+  if (kind === 'error') cls.push('error');
+  if (hasAction) cls.push('has-action');
+  el.className = cls.join(' ');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast ' + (kind === 'error' ? 'error' : ''); }, 3800);
+  toastTimer = setTimeout(() => {
+    const hideCls = ['toast'];
+    if (kind === 'error') hideCls.push('error');
+    el.className = hideCls.join(' ');
+  }, hasAction ? 8000 : 3800);
 }
 
 /* ------------------------------------------------------------------ boot */
 
+let desktopHooked = false;
 document.addEventListener('DOMContentLoaded', init);
 document.addEventListener('paste', handleDocumentPaste);
+document.addEventListener('click', e => {
+  const link = e.target.closest('a[download]');
+  if (!link) return;
+  if (window.handwrite?.onDownloadDone) return;
+  const name = link.getAttribute('download') || fileBaseName(link.getAttribute('href'));
+  if (name) toast(`Скачивание начато: ${name}`);
+});
 window.addEventListener('pywebviewready', initDesktop);
 setTimeout(initDesktop, 1200);
 
@@ -180,6 +211,23 @@ function initDesktop() {
   if (dataFoot) dataFoot.hidden = false;
   const power = document.getElementById('btnShutdown');
   if (power) power.title = 'Закрыть Handwrite-plot';
+  if (!desktopHooked && window.handwrite?.onDownloadDone) {
+    desktopHooked = true;
+    window.handwrite.onDownloadDone(info => {
+      if (!info) return;
+      if (info.state === 'completed') {
+        const name = info.filename || 'файл';
+        toast(`Сохранено: ${name}`, '', {
+          label: 'Показать в папке',
+          onClick: () => {
+            window.handwrite?.showInFolder?.(info.path);
+          }
+        });
+      } else if (info.state === 'interrupted') {
+        toast(`Не удалось сохранить: ${info.filename || 'файл'}`, 'error');
+      }
+    });
+  }
 }
 
 async function init() {

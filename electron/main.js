@@ -17,6 +17,9 @@ let server = null;
 let win = null;
 let serverData = null;
 let quitting = false;
+let lastDownloadPath = null;
+const downloadedPaths = new Set();
+let downloadHookAttached = false;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -235,6 +238,33 @@ async function createWindow() {
     },
   ]);
   win.setMenu(menu);
+  if (!downloadHookAttached) {
+    downloadHookAttached = true;
+    win.webContents.session.on('will-download', (_event, item) => {
+      const filename = item.getFilename() || 'file';
+      item.once('done', (_e, state) => {
+        if (!win || win.isDestroyed()) return;
+        if (state === 'completed') {
+          const savePath = item.getSavePath();
+          if (savePath) {
+            lastDownloadPath = savePath;
+            downloadedPaths.add(savePath);
+          }
+          win.webContents.send('download:done', {
+            filename: savePath ? path.basename(savePath) : filename,
+            path: savePath || '',
+            state: 'completed',
+          });
+        } else if (state === 'interrupted') {
+          win.webContents.send('download:done', {
+            filename,
+            path: '',
+            state: 'interrupted',
+          });
+        }
+      });
+    });
+  }
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => { win = null; });
   await win.loadURL(`http://127.0.0.1:${port}/?desktop=1`);
@@ -261,6 +291,12 @@ if (!gotLock) {
       fs.mkdirSync(serverData, { recursive: true });
       const result = await shell.openPath(serverData);
       return !result;
+    });
+    ipcMain.handle('app:showInFolder', async (_event, filePath) => {
+      const target = (typeof filePath === 'string' && filePath) ? filePath : lastDownloadPath;
+      if (!target || !downloadedPaths.has(target) || !fs.existsSync(target)) return false;
+      shell.showItemInFolder(target);
+      return true;
     });
     try {
       await createWindow();

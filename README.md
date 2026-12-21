@@ -33,18 +33,18 @@ produces separate portable and installer files. Personal fonts live in
 
 ### Windows (x64)
 
-- `Handwrite-plot-1.0.2-portable.zip` — unpack and run `Handwrite-plot.exe`.
-- `Handwrite-plot-1.0.2-setup.exe` — Windows installer.
+- `Handwrite-plot-1.0.3-portable.zip` — unpack and run `Handwrite-plot.exe`.
+- `Handwrite-plot-1.0.3-setup.exe` — Windows installer.
 
 ### Linux (x86_64)
 
-- `Handwrite-plot-1.0.2-linux-x64.tar.gz` — portable Linux archive; unpack and run `./run-handwrite-plot.sh`.
-- `Handwrite-plot-1.0.2-x86_64.AppImage` — single-file AppImage (`chmod +x` and run).
-- `Handwrite-plot-1.0.2-amd64.deb` — Debian / Ubuntu package (`sudo apt install ./Handwrite-plot-1.0.2-amd64.deb`).
+- `Handwrite-plot-1.0.3-linux-x64.tar.gz` — portable Linux archive; unpack and run `./run-handwrite-plot.sh`.
+- `Handwrite-plot-1.0.3-x86_64.AppImage` — single-file AppImage (`chmod +x` and run).
+- `Handwrite-plot-1.0.3-amd64.deb` — Debian / Ubuntu package (`sudo apt install ./Handwrite-plot-1.0.3-amd64.deb`).
 
 ### Source
 
-- `Handwrite-plot-1.0.2-source.zip` — the complete source archive.
+- `Handwrite-plot-1.0.3-source.zip` — the complete source archive.
 
 On Windows, the installer places the app in `%LOCALAPPDATA%\Programs\Handwrite-plot`,
 and portable builds keep `data` in `resources\Handwrite-server\data`. On Linux,

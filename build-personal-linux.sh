@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
-VERSION="1.0.2"
+VERSION="1.0.3"
 APP_SRC="$ROOT/dist-electron/Handwrite-plot-linux-x64"
 RELEASE_ROOT="$ROOT/release-personal-linux"
 APP_DIR="$RELEASE_ROOT/Handwrite-plot-linux-x64"

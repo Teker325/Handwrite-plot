@@ -2,15 +2,15 @@
 # Builds Handwrite-plot for Linux x86_64:
 #   1. PyInstaller Python sidecar (dist-server/Handwrite-server)
 #   2. Electron Linux x64 app (dist-electron/Handwrite-plot-linux-x64)
-#   3. Portable tar.gz (Handwrite-plot-1.0.2-linux-x64.tar.gz)
-#   4. Debian/Ubuntu package (installer/Handwrite-plot-1.0.2-amd64.deb)
-#   5. Optional AppImage (Handwrite-plot-1.0.2-x86_64.AppImage) when appimagetool is available
+#   3. Portable tar.gz (Handwrite-plot-1.0.3-linux-x64.tar.gz)
+#   4. Debian/Ubuntu package (installer/Handwrite-plot-1.0.3-amd64.deb)
+#   5. Optional AppImage (Handwrite-plot-1.0.3-x86_64.AppImage) when appimagetool is available
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
-VERSION="1.0.2"
+VERSION="1.0.3"
 PY=""
 for cand in "${HANDWRITE_PYTHON:-}" "$ROOT/.venv/bin/python3" "$ROOT/.venv/bin/python" "$(dirname "$ROOT")/.venv/bin/python3"; do
   if [[ -n "$cand" && -x "$cand" ]]; then

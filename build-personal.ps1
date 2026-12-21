@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $root
 
-$version = "1.0.2"
+$version = "1.0.3"
 $appSrc = Join-Path $root "dist-electron\Handwrite-plot-win32-x64"
 $releaseRoot = Join-Path $root "release-personal"
 $appDir = Join-Path $releaseRoot "Handwrite-plot-win32-x64"
