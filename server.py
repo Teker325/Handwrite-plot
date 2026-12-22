@@ -24,6 +24,7 @@ import uuid
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote, unquote, urlparse
+import urllib.request
 
 
 def _ensure_utf8_stdio():
@@ -85,6 +86,13 @@ JOBS = os.path.join(DATA, "jobs")
 CACHE = os.path.join(DATA, "cache")
 for _d in (UPLOADS, CUSTOM_FONTS, JOBS, CACHE):
     os.makedirs(_d, exist_ok=True)
+
+APP_VERSION = "1.0.3"
+GITHUB_REPO = "Teker325/Handwrite-plot"
+GITHUB_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
+_UPDATE_CACHE: dict = {"ts": 0.0, "data": None}
+_UPDATE_TTL = 1800.0
 
 MAX_BODY = 64 * 1024 * 1024
 # Uploaded documents and finished jobs older than this are removed at start-up.
@@ -514,6 +522,86 @@ def clear_jobs() -> int:
     return removed
 
 
+def parse_version(ver: str | None) -> tuple[int, ...]:
+    """Parse a version tag like 'v1.0.3' or '1.0.3' into an integer tuple."""
+    nums = re.findall(r"\d+", str(ver or ""))
+    return tuple(int(n) for n in nums) if nums else (0,)
+
+
+def is_newer_version(latest: str | None, current: str | None = None) -> bool:
+    cur = parse_version(APP_VERSION if current is None else current)
+    lat = parse_version(latest)
+    n = max(len(cur), len(lat))
+    return lat + (0,) * (n - len(lat)) > cur + (0,) * (n - len(cur))
+
+
+def detect_edition() -> str:
+    """Return 'personal' if personal marker or seeded personal fonts are present."""
+    for base in (DATA, APP_DIR):
+        marker = read_json(os.path.join(base, "edition.json"), None)
+        if isinstance(marker, dict) and str(marker.get("edition") or "").lower() == "personal":
+            return "personal"
+    try:
+        for fn in os.listdir(CUSTOM_FONTS):
+            if not fn.endswith(".json") or fn.endswith(".variants.json"):
+                continue
+            meta = read_json(os.path.join(CUSTOM_FONTS, fn), None)
+            if isinstance(meta, dict) and str(meta.get("tag") or "").strip().lower() == "личный":
+                return "personal"
+    except OSError:
+        pass
+    return "public"
+
+
+def check_for_update(timeout: float = 4.0, force: bool = False) -> dict:
+    """Compare current APP_VERSION against the latest GitHub release tag."""
+    edition = detect_edition()
+    base = {
+        "checked": False,
+        "current": APP_VERSION,
+        "latest": APP_VERSION,
+        "update_available": False,
+        "edition": edition,
+        "url": GITHUB_RELEASES_URL,
+    }
+    if os.environ.get("HANDWRITE_NO_UPDATE_CHECK") in ("1", "true", "yes"):
+        return base
+    now_ts = time.time()
+    cached = _UPDATE_CACHE.get("data")
+    if not force and cached and (now_ts - float(_UPDATE_CACHE.get("ts") or 0.0)) < _UPDATE_TTL:
+        out = dict(cached)
+        out["edition"] = edition
+        return out
+    try:
+        req = urllib.request.Request(
+            GITHUB_RELEASE_API,
+            headers={
+                "User-Agent": f"Handwrite-plot/{APP_VERSION}",
+                "Accept": "application/vnd.github+json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8", "replace"))
+        tag = str(payload.get("tag_name") or "").strip()
+        latest = tag.lstrip("vV") if tag else APP_VERSION
+        url = str(payload.get("html_url") or GITHUB_RELEASES_URL)
+        if not url.startswith("https://github.com/"):
+            url = GITHUB_RELEASES_URL
+        result = {
+            "checked": bool(tag),
+            "current": APP_VERSION,
+            "latest": latest,
+            "update_available": bool(tag) and is_newer_version(latest, APP_VERSION),
+            "edition": edition,
+            "url": url,
+        }
+        _UPDATE_CACHE["ts"] = now_ts
+        _UPDATE_CACHE["data"] = result
+        return result
+    except Exception:  # noqa: BLE001
+        return base
+
+
 def prune_old_data(days=None):
     """Remove uploads and jobs older than KEEP_DAYS (0 = keep forever)."""
     days = KEEP_DAYS if days is None else days
@@ -753,7 +841,7 @@ def run_job(jid, doc_id, font_id, cfg, page_spec, formats):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "PERO/1.0.3"
+    server_version = f"PERO/{APP_VERSION}"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
@@ -887,7 +975,12 @@ class Handler(BaseHTTPRequestHandler):
                 rel = path[len("/static/"):]
                 return self.serve_static(rel)
             if path == "/api/health":
-                return self.send_json({"ok": True, "app": "PERO", "time": now()})
+                return self.send_json({
+                    "ok": True, "app": "PERO", "version": APP_VERSION,
+                    "edition": detect_edition(), "time": now(),
+                })
+            if path == "/api/update":
+                return self.send_json({"ok": True, **check_for_update()})
             if path == "/api/fonts":
                 return self.send_json({"ok": True, "fonts": list_fonts(), "default": "czizh"})
             m = re.match(r"^/api/fonts/([a-zA-Z0-9_-]+)/specimen\.svg$", path)

@@ -31,6 +31,7 @@
     </div>
 
     <div class="top-actions">
+      <button class="update-pill" id="updatePill" type="button" hidden></button>
       <button class="icon-btn lang-btn" id="btnLang" title="English interface" aria-label="English interface">EN</button>
       <button class="icon-btn" id="btnHelp" title="Как это работает" aria-label="Помощь">
         <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.9.6c0 1.7-2.5 1.9-2.5 3.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="currentColor"/></svg>
@@ -610,6 +611,26 @@
       <p><b>Масштаб.</b> 100% — физический размер листа при 96 dpi. Процент в панели предпросмотра можно ввести вручную. Кнопка «Вписать» сразу подбирает масштаб под окно по меньшей из сторон, с учётом полей и полосы прокрутки.</p>
       <p><b>4. Плоттер.</b> Проверьте направление осей и скорости. Инверсия X и Y настраивается отдельно: «Зеркально» отражает рисунок внутри листа (X = ширина − x), «Направление» отправляет отрицательные координаты (X = −x, Y = −y) и не требует G92. G92 только делает текущее положение пера нулём — ось он не инвертирует. Сначала применяется поворот листа на ±90°, затем инверсия осей плоттера. После листа плоттер может вернуться в X0 Y0. В G-code Z=0 — перо поднято, Z=5 — опущено, если у вас не наоборот.</p>
       <p class="muted">Всё работает локально: файлы не уходят в интернет. Результаты лежат в папке <code>data/jobs</code>. Остановить приложение можно кнопкой питания в правом верхнем углу.</p>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="updateModal" hidden>
+  <div class="modal-backdrop" data-close="updateModal"></div>
+  <div class="modal-card compact">
+    <header class="modal-head">
+      <div><span class="eyebrow">Обновление</span><h2 id="updateModalTitle">Доступна новая версия</h2></div>
+      <button class="icon-btn" data-close="updateModal" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div class="modal-body">
+      <p class="shutdown-copy" id="updateModalCopy">На GitHub вышла новая версия Handwrite-plot.</p>
+      <p class="update-warning">Обратите внимание: при установке новой версии свои шрифты и файлы вариаций шрифтов нужно будет загрузить заново.</p>
+      <div class="modal-actions">
+        <button class="ghost-btn" data-close="updateModal" type="button">Позже</button>
+        <a class="primary-btn" id="btnUpdateGithub" href="https://github.com/Teker325/Handwrite-plot/releases/latest" target="_blank" rel="noopener">Обновить через GitHub</a>
+      </div>
     </div>
   </div>
 </div>

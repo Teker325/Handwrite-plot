@@ -27,6 +27,7 @@ if ($LASTEXITCODE -gt 7) { throw "robocopy failed: $LASTEXITCODE" }
 $dataFonts = Join-Path $appDir "resources\Handwrite-server\data\fonts"
 if (Test-Path $dataFonts) { Get-ChildItem $dataFonts -Force | Remove-Item -Recurse -Force }
 New-Item -ItemType Directory -Force $dataFonts | Out-Null
+[IO.File]::WriteAllText((Join-Path $appDir "resources\Handwrite-server\data\edition.json"), '{"edition":"personal"}', (New-Object System.Text.UTF8Encoding($false)))
 
 $pack = Get-Content $packFile -Raw -Encoding UTF8 | ConvertFrom-Json
 foreach ($item in $pack) {

@@ -75,6 +75,11 @@ function isWritableDir(dir) {
 
 function seedBundledFonts(bundledDataDir, targetDataDir) {
   try {
+    const editionSrc = path.join(bundledDataDir, 'edition.json');
+    const editionDst = path.join(targetDataDir, 'edition.json');
+    if (fs.existsSync(editionSrc) && !fs.existsSync(editionDst)) {
+      fs.copyFileSync(editionSrc, editionDst);
+    }
     const srcFonts = path.join(bundledDataDir, 'fonts');
     if (!fs.existsSync(srcFonts)) return;
     const dstFonts = path.join(targetDataDir, 'fonts');
@@ -238,6 +243,12 @@ async function createWindow() {
     },
   ]);
   win.setMenu(menu);
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\/github\.com\//i.test(String(url || ''))) {
+      shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
   if (!downloadHookAttached) {
     downloadHookAttached = true;
     win.webContents.session.on('will-download', (_event, item) => {

@@ -29,6 +29,7 @@ cp -a "$APP_SRC" "$APP_DIR"
 DATA_FONTS="$APP_DIR/resources/Handwrite-server/data/fonts"
 rm -rf "$DATA_FONTS"
 mkdir -p "$DATA_FONTS"
+printf '{"edition":"personal"}\n' > "$APP_DIR/resources/Handwrite-server/data/edition.json"
 
 python3 - "$PACK_FILE" "$FONT_SRC" "$DATA_FONTS" <<'PY'
 import json, os, shutil, sys

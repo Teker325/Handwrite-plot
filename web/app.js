@@ -242,6 +242,7 @@ async function init() {
   }
   await loadFonts();
   refreshJobsHistory();
+  checkUpdate();
   const params = new URLSearchParams(location.search);
   let qOrientation = false;
   if (params.has('rotate')) {
@@ -479,7 +480,7 @@ function bindUI() {
   $$('[data-close]').forEach(el => el.addEventListener('click', () => closeModal(el.dataset.close)));
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      closeModal('helpModal'); closeModal('resultModal'); closeModal('shutdownModal');
+      closeModal('helpModal'); closeModal('resultModal'); closeModal('updateModal'); closeModal('shutdownModal');
     }
     if (!state.preview || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
     if (e.key === 'ArrowLeft') goPage(-1);
@@ -871,6 +872,7 @@ async function uploadVariants(font, file) {
     });
     await loadFonts();
   refreshJobsHistory();
+  checkUpdate();
     selectFont(font.id);
     toast(`Варианты для «${font.name}» добавлены`);
   } catch (e) {
@@ -886,6 +888,7 @@ async function deleteFont(font) {
     await api(`/api/fonts/${font.id}`, { method: 'DELETE' });
     await loadFonts();
   refreshJobsHistory();
+  checkUpdate();
     saveConfig();
     schedulePreview(30);
     toast(`Шрифт «${font.name}» удалён`);
@@ -912,6 +915,7 @@ async function uploadFont(file) {
     });
     await loadFonts();
   refreshJobsHistory();
+  checkUpdate();
     selectFont(res.font.id);
     toast(`Шрифт «${res.font.name}» добавлен`);
   } catch (e) {
@@ -1469,6 +1473,44 @@ async function clearAllJobs() {
     toast(`Удалено работ: ${res.removed || 0}`);
   } catch (e) {
     toast(e.message, 'error');
+  }
+}
+
+async function checkUpdate() {
+  const pill = $('#updatePill');
+  if (!pill) return;
+  try {
+    const res = await api('/api/update');
+    if (!res || !res.update_available) {
+      pill.hidden = true;
+      return;
+    }
+    const latest = String(res.latest || '').replace(/^v/i, '');
+    const current = String(res.current || '').replace(/^v/i, '');
+    const isPersonal = res.edition === 'personal';
+    pill.hidden = false;
+    pill.classList.toggle('is-personal', isPersonal);
+    if (isPersonal) {
+      pill.textContent = 'Версия устарела';
+      pill.title = latest ? `Доступна версия v${latest} (текущая v${current})` : 'Версия устарела';
+      pill.disabled = true;
+      pill.onclick = null;
+    } else {
+      pill.textContent = latest ? `Доступна v${latest}` : 'Доступно обновление';
+      pill.title = 'Открыть страницу обновления на GitHub';
+      pill.disabled = false;
+      const titleEl = $('#updateModalTitle');
+      const copyEl = $('#updateModalCopy');
+      const linkEl = $('#btnUpdateGithub');
+      if (titleEl) titleEl.textContent = latest ? `Доступна версия v${latest}` : 'Доступна новая версия';
+      if (copyEl) copyEl.textContent = latest
+        ? `На GitHub вышла версия Handwrite-plot v${latest} (сейчас установлена v${current}).`
+        : 'На GitHub вышла новая версия Handwrite-plot.';
+      if (linkEl && res.url) linkEl.href = res.url;
+      pill.onclick = () => openModal('updateModal');
+    }
+  } catch (_) {
+    pill.hidden = true;
   }
 }
 

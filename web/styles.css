@@ -90,6 +90,34 @@ svg { display: block; }
 .status-sep { opacity: .5; }
 #docStatus { color: var(--muted); overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.update-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid rgba(224,164,88,.26);
+  background: rgba(224,164,88,.06);
+  color: rgba(235, 200, 148, .82);
+  font-size: 11px; font-weight: 600; white-space: nowrap;
+  cursor: pointer; transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.update-pill::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: rgba(224,164,88,.72); flex: 0 0 auto;
+}
+.update-pill:hover:not(:disabled) {
+  background: rgba(224,164,88,.14); border-color: rgba(224,164,88,.48); color: var(--accent-2);
+}
+.update-pill.is-personal {
+  border-color: var(--line); background: transparent; color: var(--faint);
+  cursor: default; opacity: .82;
+}
+.update-pill.is-personal::before { background: var(--faint); opacity: .65; }
+.update-warning {
+  color: var(--accent-2);
+  border: 1px solid rgba(224,164,88,.24);
+  background: rgba(224,164,88,.06);
+  border-radius: 9px; padding: 9px 11px;
+  font-size: 12px; line-height: 1.55; margin: 10px 0 0;
+}
 
 /* --------------------------------------------------------------- buttons */
 

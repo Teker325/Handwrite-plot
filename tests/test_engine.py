@@ -743,6 +743,68 @@ class EngineTests(unittest.TestCase):
         finally:
             server.JOBS = old_jobs
 
+    def test_version_comparison_edition_and_update_check(self):
+        import io
+        import json
+        import tempfile
+        from unittest import mock
+        import server
+
+        self.assertEqual(server.parse_version("v1.0.3"), (1, 0, 3))
+        self.assertTrue(server.is_newer_version("v1.0.4", "1.0.3"))
+        self.assertTrue(server.is_newer_version("1.1.0", "1.0.9"))
+        self.assertFalse(server.is_newer_version("v1.0.3", "1.0.3"))
+        self.assertFalse(server.is_newer_version("1.0.2", "1.0.3"))
+
+        old_data, old_app, old_fonts = server.DATA, server.APP_DIR, server.CUSTOM_FONTS
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                server.DATA = td
+                server.APP_DIR = td
+                server.CUSTOM_FONTS = os.path.join(td, "fonts")
+                os.makedirs(server.CUSTOM_FONTS, exist_ok=True)
+                self.assertEqual(server.detect_edition(), "public")
+
+                # Detected via seeded personal font tag
+                with open(os.path.join(server.CUSTOM_FONTS, "abc.json"), "w", encoding="utf-8") as f:
+                    json.dump({"name": "Никита 4", "tag": "личный"}, f, ensure_ascii=False)
+                self.assertEqual(server.detect_edition(), "personal")
+                os.remove(os.path.join(server.CUSTOM_FONTS, "abc.json"))
+                self.assertEqual(server.detect_edition(), "public")
+
+                # Detected via edition.json marker
+                with open(os.path.join(td, "edition.json"), "w", encoding="utf-8") as f:
+                    json.dump({"edition": "personal"}, f)
+                self.assertEqual(server.detect_edition(), "personal")
+
+                # Mock GitHub latest release response
+                fake_body = json.dumps({
+                    "tag_name": "v9.9.9",
+                    "html_url": "https://github.com/Teker325/Handwrite-plot/releases/tag/v9.9.9",
+                }).encode("utf-8")
+
+                class _Resp(io.BytesIO):
+                    def __enter__(self):
+                        return self
+                    def __exit__(self, *a):
+                        return False
+
+                with mock.patch("urllib.request.urlopen", return_value=_Resp(fake_body)):
+                    res = server.check_for_update(force=True)
+                self.assertTrue(res["checked"])
+                self.assertTrue(res["update_available"])
+                self.assertEqual(res["latest"], "9.9.9")
+                self.assertEqual(res["edition"], "personal")
+
+                with mock.patch("urllib.request.urlopen", side_effect=OSError("offline")):
+                    offline = server.check_for_update(force=True)
+                self.assertFalse(offline["checked"])
+                self.assertFalse(offline["update_available"])
+        finally:
+            server.DATA, server.APP_DIR, server.CUSTOM_FONTS = old_data, old_app, old_fonts
+            server._UPDATE_CACHE["ts"] = 0.0
+            server._UPDATE_CACHE["data"] = None
+
 
 if __name__ == "__main__":
     unittest.main()
