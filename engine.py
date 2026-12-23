@@ -1249,13 +1249,46 @@ def read_pdf(path: str) -> list[Block]:
     return blocks
 
 
+def read_text(path: str) -> list[Block]:
+    try:
+        with open(path, "rb") as f:
+            raw_bytes = f.read()
+    except OSError as exc:
+        raise EngineError(f"Не удалось прочитать текст: {exc}") from exc
+    try:
+        content = raw_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        content = raw_bytes.decode("cp1251", errors="replace")
+    blocks: list[Block] = []
+    for raw_line in content.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        line = raw_line.replace("\u00a0", " ").strip()
+        if not line:
+            continue
+        m_head = re.match(r"^(#{1,3})\s+(.+)$", line)
+        if m_head:
+            lvl = len(m_head.group(1))
+            size = {1: 1.20, 2: 1.12, 3: 1.07}.get(lvl, 1.05)
+            blocks.append(Block("h", m_head.group(2).strip(), bold=True, size=size, level=lvl))
+            continue
+        m_li = re.match(r"^[-•—]\s+(.+)$", line)
+        if m_li:
+            blocks.append(Block("li", m_li.group(1).strip(), bullet="—"))
+            continue
+        blocks.append(Block("p", line))
+    if not blocks:
+        raise NoTextError("Введите текст.")
+    return blocks
+
+
 def read_document(path: str, cfg: Config) -> list[Block]:
     ext = os.path.splitext(path)[1].lower()
     if ext == ".docx":
         return read_docx(path, include_tables=cfg.include_tables)
     if ext == ".pdf":
         return read_pdf(path)
-    raise EngineError("Поддерживаются только файлы DOCX и PDF.")
+    if ext == ".txt":
+        return read_text(path)
+    raise EngineError("Поддерживаются файлы DOCX, PDF и TXT.")
 
 
 def apply_document_options(blocks: list[Block], cfg: Config) -> list[Block]:
@@ -2334,6 +2367,16 @@ def document_meta(path: str):
             info["pages"] = 0
             info["paragraphs"] = len(doc.paragraphs)
             info["preview"] = re.sub(r"\s+", " ", " ".join(p.text for p in doc.paragraphs[:4]))[:280]
+        except Exception:
+            pass
+    elif ext == ".txt":
+        try:
+            with open(path, "rb") as f:
+                raw = f.read().decode("utf-8-sig", errors="replace")
+            lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+            info["pages"] = 0
+            info["paragraphs"] = len(lines)
+            info["preview"] = re.sub(r"\s+", " ", " ".join(lines[:4]))[:280]
         except Exception:
             pass
     return info

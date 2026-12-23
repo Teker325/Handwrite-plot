@@ -805,6 +805,39 @@ class EngineTests(unittest.TestCase):
             server._UPDATE_CACHE["ts"] = 0.0
             server._UPDATE_CACHE["data"] = None
 
+    def test_direct_text_input_store_and_prepare(self):
+        import tempfile
+        import server
+
+        old_uploads = server.UPLOADS
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                server.UPLOADS = td
+                meta = server.store_text_document(
+                    "# Конспект\n\nПервая строка текста.\n- пункт списка",
+                    title="Мой конспект",
+                )
+                self.assertEqual(meta["kind"], "TXT")
+                self.assertEqual(meta["filename"], "Мой конспект.txt")
+                self.assertEqual(meta["source_mode"], "text")
+
+                src = os.path.join(td, meta["id"], "source.txt")
+                blocks = engine.read_document(src, engine.Config())
+                self.assertEqual(blocks[0].kind, "h")
+                self.assertEqual(blocks[0].level, 1)
+                self.assertEqual(blocks[1].kind, "p")
+                self.assertEqual(blocks[2].kind, "li")
+
+                # Re-updating in place reuses the same doc_id
+                meta2 = server.store_text_document("Обновлённый текст", title="Новый", doc_id=meta["id"])
+                self.assertEqual(meta2["id"], meta["id"])
+                self.assertEqual(meta2["filename"], "Новый.txt")
+
+                prepared = engine.prepare(src, FONT, engine.Config())
+                self.assertGreaterEqual(prepared.page_count, 1)
+        finally:
+            server.UPLOADS = old_uploads
+
 
 if __name__ == "__main__":
     unittest.main()

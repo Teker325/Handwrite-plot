@@ -36,6 +36,11 @@ const PRESETS = [
 
 const state = {
   doc: null,
+  fileDoc: null,
+  textDoc: null,
+  sourceMode: localStorage.getItem('pero.sourceMode') === 'text' ? 'text' : 'doc',
+  textSyncTimer: null,
+  textSyncSeq: 0,
   fonts: [],
   fontId: localStorage.getItem('pero.font') || 'czizh',
   config: { ...CONFIG_DEFAULTS },
@@ -275,13 +280,32 @@ async function init() {
     if (params.get('autogen') === '1') setTimeout(() => $('#btnGenerate').click(), 1400);
     return;
   }
+  loadTextDraft();
+  if (state.sourceMode === 'text') {
+    setSourceMode('text', { sync: false });
+    if (($('#textEditor')?.value || '').trim()) {
+      await syncTextDoc();
+      return;
+    }
+    showEmpty();
+    return;
+  }
   const saved = localStorage.getItem('pero.doc');
   if (saved) {
     try {
       const res = await api('/api/docs/' + saved);
       if (res.doc) {
-        setDoc(res.doc);
-        return;
+        if (res.doc.source_mode === 'text') {
+          state.textDoc = res.doc;
+          if (($('#textEditor')?.value || '').trim()) {
+            setSourceMode('text', { sync: false });
+            setTextDocActive(res.doc);
+            return;
+          }
+        } else {
+          setDoc(res.doc);
+          return;
+        }
       }
     } catch (_) {}
     try { localStorage.removeItem('pero.doc'); } catch (_) {}
@@ -296,6 +320,15 @@ function bindUI() {
   $$('.tab').forEach(tab => {
     tab.addEventListener('click', () => activateTab(tab.dataset.tab));
   });
+
+  // source mode (document vs direct text)
+  $$('[data-source-mode]').forEach(btn => {
+    btn.addEventListener('click', () => setSourceMode(btn.dataset.sourceMode, { focus: btn.dataset.sourceMode === 'text' }));
+  });
+  $('#btnEmptyText')?.addEventListener('click', () => setSourceMode('text', { focus: true }));
+  $('#textEditor')?.addEventListener('input', onTextEditorInput);
+  $('#textTitleInput')?.addEventListener('input', onTextEditorInput);
+  $('#btnClearText')?.addEventListener('click', clearTextDraft);
 
   // all config fields
   $$('[data-key]').forEach(el => {
@@ -608,10 +641,12 @@ function showEmpty() {
   $('#emptyState').hidden = false;
   $('#sheetWrap').hidden = true;
   $('#previewTitle').textContent = 'Лист 1';
-  $('#previewSub').textContent = 'Загрузите документ, чтобы увидеть раскладку';
+  $('#previewSub').textContent = state.sourceMode === 'text'
+    ? 'Введите текст слева, чтобы увидеть раскладку'
+    : 'Загрузите документ, чтобы увидеть раскладку';
   $('#pageCounter').textContent = '— / —';
   $('#btnGenerate').disabled = true;
-  $('#docStatus').textContent = 'документ не загружен';
+  $('#docStatus').textContent = state.sourceMode === 'text' ? 'введите текст' : 'документ не загружен';
   $('#statsStrip').querySelectorAll('b').forEach(b => b.textContent = '—');
   $('#previewBadge').hidden = true;
 }
@@ -914,8 +949,6 @@ async function uploadFont(file) {
       method: 'POST', body: JSON.stringify({ filename: file.name, data })
     });
     await loadFonts();
-  refreshJobsHistory();
-  checkUpdate();
     selectFont(res.font.id);
     toast(`Шрифт «${res.font.name}» добавлен`);
   } catch (e) {
@@ -928,7 +961,7 @@ async function uploadFont(file) {
 async function uploadDoc(file) {
   if (state.uploading) return;
   const ext = (file.name.split('.').pop() || '').toLowerCase();
-  if (!['docx', 'pdf'].includes(ext)) { toast('Нужен файл DOCX или PDF.', 'error'); return; }
+  if (!['docx', 'pdf', 'txt'].includes(ext)) { toast('Нужен файл DOCX, PDF или TXT.', 'error'); return; }
   if (file.size > 32 * 1024 * 1024) { toast('Файл больше 32 МБ.', 'error'); return; }
   state.uploading = true;
   $('#dropzone').classList.add('busy');
@@ -951,13 +984,15 @@ async function uploadDoc(file) {
 const DOC_MIME_EXT = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'application/pdf': 'pdf',
-  'application/x-pdf': 'pdf'
+  'application/x-pdf': 'pdf',
+  'text/plain': 'txt'
 };
 
 function documentExtension(file) {
   const name = (file?.name || '').toLowerCase();
   if (name.endsWith('.docx')) return 'docx';
   if (name.endsWith('.pdf')) return 'pdf';
+  if (name.endsWith('.txt')) return 'txt';
   return DOC_MIME_EXT[(file?.type || '').toLowerCase()] || '';
 }
 
@@ -1013,16 +1048,152 @@ async function openDemo() {
   }
 }
 
-function setDoc(doc) {
+function loadTextDraft() {
+  const ed = $('#textEditor');
+  const titleEl = $('#textTitleInput');
+  if (ed) {
+    try { ed.value = localStorage.getItem('pero.text.draft') || ''; } catch (_) {}
+  }
+  if (titleEl) {
+    try { titleEl.value = localStorage.getItem('pero.text.title') || ''; } catch (_) {}
+  }
+  updateTextStats();
+}
+
+function updateTextStats() {
+  const el = $('#textStats');
+  const text = $('#textEditor')?.value || '';
+  if (!el) return;
+  const chars = text.replace(/\s+/g, '').length;
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  el.textContent = `${fmt(chars)} знаков · ${fmt(words)} ${plural(words, 'слово', 'слова', 'слов')}`;
+}
+
+function setSourceMode(mode, { focus = false, sync = true } = {}) {
+  const next = mode === 'text' ? 'text' : 'doc';
+  state.sourceMode = next;
+  try { localStorage.setItem('pero.sourceMode', next); } catch (_) {}
+  $$('[data-source-mode]').forEach(b => b.classList.toggle('active', b.dataset.sourceMode === next));
+  const docBox = $('#docModeBox');
+  const textBox = $('#textModeBox');
+  if (docBox) docBox.hidden = next !== 'doc';
+  if (textBox) textBox.hidden = next !== 'text';
+  if (next === 'text') {
+    if (focus) setTimeout(() => $('#textEditor')?.focus(), 20);
+    if (sync) {
+      const val = ($('#textEditor')?.value || '').trim();
+      if (val) syncTextDoc();
+      else {
+        state.doc = null;
+        showEmpty();
+      }
+    }
+  } else {
+    if (sync) {
+      if (state.fileDoc) setDoc(state.fileDoc, { switchMode: false });
+      else {
+        state.doc = null;
+        $('#dropzone').hidden = false;
+        $('#docCard').hidden = true;
+        showEmpty();
+      }
+    }
+  }
+}
+
+function onTextEditorInput() {
+  updateTextStats();
+  const text = $('#textEditor')?.value || '';
+  const title = $('#textTitleInput')?.value || '';
+  try {
+    localStorage.setItem('pero.text.draft', text);
+    localStorage.setItem('pero.text.title', title);
+  } catch (_) {}
+  clearTimeout(state.textSyncTimer);
+  if (!text.trim()) {
+    state.textDoc = null;
+    if (state.sourceMode === 'text') {
+      state.doc = null;
+      showEmpty();
+    }
+    return;
+  }
+  state.textSyncTimer = setTimeout(() => { syncTextDoc(); }, 450);
+}
+
+function clearTextDraft() {
+  const ed = $('#textEditor');
+  const titleEl = $('#textTitleInput');
+  if (ed) ed.value = '';
+  if (titleEl) titleEl.value = '';
+  try {
+    localStorage.removeItem('pero.text.draft');
+    localStorage.removeItem('pero.text.title');
+  } catch (_) {}
+  updateTextStats();
+  clearTimeout(state.textSyncTimer);
+  state.textDoc = null;
+  if (state.sourceMode === 'text') {
+    state.doc = null;
+    showEmpty();
+  }
+  ed?.focus();
+}
+
+function setTextDocActive(doc) {
+  state.textDoc = doc;
+  state.doc = doc;
+  state.preview = null;
+  $('#docStatus').textContent = doc.filename;
+  $('#emptyState').hidden = true;
+  $('#resultInline').hidden = true;
+  $('#jobProgress').hidden = true;
+  $('#previewSub').textContent = doc.filename;
+  schedulePreview(40);
+}
+
+async function syncTextDoc() {
+  const text = $('#textEditor')?.value || '';
+  const title = ($('#textTitleInput')?.value || '').trim();
+  if (!text.trim()) {
+    state.textDoc = null;
+    if (state.sourceMode === 'text') {
+      state.doc = null;
+      showEmpty();
+    }
+    return;
+  }
+  const seq = ++state.textSyncSeq;
+  try {
+    const res = await api('/api/text', {
+      method: 'POST',
+      body: JSON.stringify({
+        text,
+        title,
+        doc_id: state.textDoc?.id || ''
+      })
+    });
+    if (seq !== state.textSyncSeq || state.sourceMode !== 'text') return;
+    setTextDocActive(res.doc);
+  } catch (e) {
+    if (seq === state.textSyncSeq) toast(e.message, 'error');
+  }
+}
+
+function setDoc(doc, { switchMode = true } = {}) {
+  state.fileDoc = doc;
   state.doc = doc;
   state.page = 1;
   state.zoomPct = null;
   state.preview = null;
   state.pagesTotal = 0;
+  if (switchMode && state.sourceMode !== 'doc') {
+    setSourceMode('doc', { sync: false });
+  }
   try { localStorage.setItem('pero.doc', doc.id); } catch (_) {}
   $('#dropzone').hidden = true;
   $('#docCard').hidden = false;
-  $('#docCard').querySelector('.doc-icon').textContent = doc.kind === 'PDF' ? 'P' : 'W';
+  $('#docCard').querySelector('.doc-icon').textContent = doc.kind === 'PDF' ? 'P' : (doc.kind === 'TXT' ? 'T' : 'W');
   $('#docName').textContent = doc.filename;
   const bits = [doc.kind, fmtBytes(doc.size), fmt(doc.chars) + ' зн.'];
   if (doc.kind === 'PDF' && doc.pages) bits.push(doc.pages + ' стр.');

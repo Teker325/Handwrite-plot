@@ -52,28 +52,44 @@
   <main class="workspace">
     <aside class="sidebar">
       <section class="source-card" id="sourceCard">
-        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Загрузить документ">
-          <input type="file" id="fileInput" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
-          <span class="drop-icon">
-            <svg viewBox="0 0 32 32" fill="none"><path d="M16 21V7m0 0-5.2 5.2M16 7l5.2 5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 20.5v3A2.5 2.5 0 0 0 9.5 26h13a2.5 2.5 0 0 0 2.5-2.5v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-          </span>
-          <span class="drop-title">Перетащите документ или нажмите Ctrl+V</span>
-          <span class="drop-sub">DOCX или PDF · до 32 МБ</span>
-          <span class="drop-actions">
-            <span class="mini-btn">Выбрать файл</span>
-            <button type="button" class="link-btn" id="btnDemo">или открыть пример</button>
-          </span>
+        <div class="source-mode-tabs" role="tablist" aria-label="Источник текста">
+          <button type="button" class="source-mode-btn active" data-source-mode="doc" role="tab">Документ</button>
+          <button type="button" class="source-mode-btn" data-source-mode="text" role="tab">Текст</button>
         </div>
 
-        <div class="doc-card" id="docCard" hidden>
-          <div class="doc-icon" id="docIcon">W</div>
-          <div class="doc-main">
-            <div class="doc-name" id="docName">—</div>
-            <div class="doc-meta" id="docMeta">—</div>
+        <div id="docModeBox">
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Загрузить документ">
+            <input type="file" id="fileInput" accept=".docx,.pdf,.txt,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+            <span class="drop-icon">
+              <svg viewBox="0 0 32 32" fill="none"><path d="M16 21V7m0 0-5.2 5.2M16 7l5.2 5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 20.5v3A2.5 2.5 0 0 0 9.5 26h13a2.5 2.5 0 0 0 2.5-2.5v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </span>
+            <span class="drop-title">Перетащите документ или нажмите Ctrl+V</span>
+            <span class="drop-sub">DOCX, PDF или TXT · до 32 МБ</span>
+            <span class="drop-actions">
+              <span class="mini-btn">Выбрать файл</span>
+              <button type="button" class="link-btn" id="btnDemo">или открыть пример</button>
+            </span>
           </div>
-          <button class="icon-btn small" id="btnReplace" title="Заменить документ" aria-label="Заменить документ">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M7 7h10l-2.2-2.2M17 17H7l2.2 2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+
+          <div class="doc-card" id="docCard" hidden>
+            <div class="doc-icon" id="docIcon">W</div>
+            <div class="doc-main">
+              <div class="doc-name" id="docName">—</div>
+              <div class="doc-meta" id="docMeta">—</div>
+            </div>
+            <button class="icon-btn small" id="btnReplace" title="Заменить документ" aria-label="Заменить документ">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M7 7h10l-2.2-2.2M17 17H7l2.2 2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="text-mode-box" id="textModeBox" hidden>
+          <input type="text" id="textTitleInput" class="text-title-input" maxlength="80" placeholder="Название (для архива), необязательно" aria-label="Название текста">
+          <textarea id="textEditor" class="text-editor" rows="6" placeholder="Введите или вставьте текст…&#10;# Заголовок · ## Подзаголовок · - пункт списка" aria-label="Текст для листа"></textarea>
+          <div class="text-editor-foot">
+            <span id="textStats">0 знаков</span>
+            <button type="button" class="link-btn" id="btnClearText">Очистить</button>
+          </div>
         </div>
       </section>
 
@@ -497,6 +513,7 @@
           <p>Перетащите DOCX или PDF в панель слева либо вставьте файл через <b>Ctrl+V</b>. Текст разложится по тетрадным линиям, а справа появится настоящий рукописный лист.</p>
           <div class="empty-actions">
             <button class="primary-btn" id="btnEmptyUpload">Выбрать файл</button>
+            <button class="ghost-btn" id="btnEmptyText">Ввести текст</button>
             <button class="ghost-btn" id="btnEmptyDemo">Посмотреть на примере</button>
           </div>
           <div class="empty-steps">

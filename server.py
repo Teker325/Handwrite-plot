@@ -318,7 +318,7 @@ def doc_meta(doc_id):
     d = path_in(UPLOADS, doc_id)
     meta = read_json(os.path.join(d, "meta.json"), {}) or {}
     src = None
-    for ext in (".docx", ".pdf"):
+    for ext in (".docx", ".pdf", ".txt"):
         p = os.path.join(d, "source" + ext)
         if os.path.exists(p):
             src = p
@@ -332,8 +332,8 @@ def doc_meta(doc_id):
 
 def store_document(filename: str, blob: bytes):
     ext = os.path.splitext(filename)[1].lower()
-    if ext not in (".docx", ".pdf"):
-        raise engine.EngineError("Поддерживаются только файлы DOCX и PDF.")
+    if ext not in (".docx", ".pdf", ".txt"):
+        raise engine.EngineError("Поддерживаются только файлы DOCX, PDF и TXT.")
     if ext == ".docx" and not blob.startswith(b"PK"):
         raise engine.EngineError("Файл не похож на DOCX (нет ZIP-сигнатуры).")
     if ext == ".pdf" and not blob.startswith(b"%PDF"):
@@ -362,6 +362,47 @@ def store_document(filename: str, blob: bytes):
         })
     except Exception:
         shutil.rmtree(d, ignore_errors=True)
+        raise
+    write_json(os.path.join(d, "meta.json"), meta)
+    return meta
+
+
+def store_text_document(text: str, title: str = "", doc_id: str | None = None):
+    """Store or update a direct-input text document as source.txt."""
+    raw_text = str(text or "")
+    if not raw_text.strip():
+        raise engine.NoTextError("Введите текст.")
+    blob = raw_text.encode("utf-8")
+    if len(blob) > 2 * 1024 * 1024:
+        raise engine.EngineError("Текст слишком большой (лимит 2 МБ).")
+    reuse = bool(doc_id and ID_RE.match(doc_id) and os.path.isfile(os.path.join(UPLOADS, doc_id, "source.txt")))
+    jid = doc_id if reuse else uid()
+    d = os.path.join(UPLOADS, jid)
+    os.makedirs(d, exist_ok=True)
+    src = os.path.join(d, "source.txt")
+    with open(src, "wb") as f:
+        f.write(blob)
+    try:
+        cfg = engine.Config()
+        blocks = engine.read_text(src)
+        joined = " ".join(b.text for b in blocks)
+        clean_title = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", str(title or "")).strip(" .")
+        fname = (clean_title[:80] if clean_title else "Текст") + ".txt"
+        meta = engine.document_meta(src)
+        meta.update({
+            "id": jid,
+            "filename": safe_name(fname),
+            "source_mode": "text",
+            "title": clean_title[:80],
+            "size": len(blob),
+            "chars": len(re.sub(r"\s", "", joined)),
+            "words": len(re.findall(r"\S+", joined)),
+            "blocks": len(blocks),
+            "created": now(),
+        })
+    except Exception:
+        if not reuse:
+            shutil.rmtree(d, ignore_errors=True)
         raise
     write_json(os.path.join(d, "meta.json"), meta)
     return meta
@@ -685,7 +726,7 @@ def run_job(jid, doc_id, font_id, cfg, page_spec, formats):
         if not doc:
             raise engine.EngineError("Документ не найден.")
         src = None
-        for ext in (".docx", ".pdf"):
+        for ext in (".docx", ".pdf", ".txt"):
             p = os.path.join(UPLOADS, doc_id, "source" + ext)
             if os.path.exists(p):
                 src = p
@@ -1075,6 +1116,8 @@ class Handler(BaseHTTPRequestHandler):
             path = unquote(urlparse(self.path).path)
             if path == "/api/upload":
                 return self.api_upload()
+            if path == "/api/text":
+                return self.api_text()
             if path == "/api/demo":
                 return self.api_demo()
             if path == "/api/fonts":
@@ -1147,6 +1190,14 @@ class Handler(BaseHTTPRequestHandler):
         if len(blob) > 32 * 1024 * 1024:
             raise engine.EngineError("Файл больше 32 МБ. Разделите документ.")
         meta = store_document(filename, blob)
+        return self.send_json({"ok": True, "doc": meta})
+
+    def api_text(self):
+        data = self.read_json_body()
+        text = str(data.get("text") or "")
+        title = str(data.get("title") or "")
+        doc_id = str(data.get("doc_id") or "") or None
+        meta = store_text_document(text, title=title, doc_id=doc_id)
         return self.send_json({"ok": True, "doc": meta})
 
     def api_demo(self):
@@ -1245,7 +1296,7 @@ class Handler(BaseHTTPRequestHandler):
         if not ID_RE.match(doc_id):
             raise engine.EngineError("Сначала загрузите документ.")
         src = None
-        for ext in (".docx", ".pdf"):
+        for ext in (".docx", ".pdf", ".txt"):
             p = os.path.join(UPLOADS, doc_id, "source" + ext)
             if os.path.exists(p):
                 src = p
