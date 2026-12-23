@@ -318,7 +318,7 @@ def doc_meta(doc_id):
     d = path_in(UPLOADS, doc_id)
     meta = read_json(os.path.join(d, "meta.json"), {}) or {}
     src = None
-    for ext in (".docx", ".pdf", ".txt"):
+    for ext in (".docx", ".pdf", ".odt", ".md", ".txt"):
         p = os.path.join(d, "source" + ext)
         if os.path.exists(p):
             src = p
@@ -332,10 +332,12 @@ def doc_meta(doc_id):
 
 def store_document(filename: str, blob: bytes):
     ext = os.path.splitext(filename)[1].lower()
-    if ext not in (".docx", ".pdf", ".txt"):
-        raise engine.EngineError("Поддерживаются только файлы DOCX, PDF и TXT.")
+    if ext not in (".docx", ".pdf", ".odt", ".md", ".txt"):
+        raise engine.EngineError("Поддерживаются файлы DOCX, PDF, ODT, MD и TXT.")
     if ext == ".docx" and not blob.startswith(b"PK"):
         raise engine.EngineError("Файл не похож на DOCX (нет ZIP-сигнатуры).")
+    if ext == ".odt" and not blob.startswith(b"PK"):
+        raise engine.EngineError("Файл не похож на ODT (нет ZIP-сигнатуры).")
     if ext == ".pdf" and not blob.startswith(b"%PDF"):
         raise engine.EngineError("Файл не похож на PDF (нет сигнатуры %PDF).")
     doc_id = uid()
@@ -726,7 +728,7 @@ def run_job(jid, doc_id, font_id, cfg, page_spec, formats):
         if not doc:
             raise engine.EngineError("Документ не найден.")
         src = None
-        for ext in (".docx", ".pdf", ".txt"):
+        for ext in (".docx", ".pdf", ".odt", ".md", ".txt"):
             p = os.path.join(UPLOADS, doc_id, "source" + ext)
             if os.path.exists(p):
                 src = p
@@ -1296,7 +1298,7 @@ class Handler(BaseHTTPRequestHandler):
         if not ID_RE.match(doc_id):
             raise engine.EngineError("Сначала загрузите документ.")
         src = None
-        for ext in (".docx", ".pdf", ".txt"):
+        for ext in (".docx", ".pdf", ".odt", ".md", ".txt"):
             p = os.path.join(UPLOADS, doc_id, "source" + ext)
             if os.path.exists(p):
                 src = p

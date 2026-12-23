@@ -15,6 +15,7 @@
     'Перетащите документ или нажмите Ctrl+V': 'Drop a document or press Ctrl+V',
     'DOCX или PDF · до 32 МБ': 'DOCX or PDF · up to 32 MB',
     'DOCX, PDF или TXT · до 32 МБ': 'DOCX, PDF or TXT · up to 32 MB',
+    'DOCX, PDF, ODT, MD или TXT · до 32 МБ': 'DOCX, PDF, ODT, MD or TXT · up to 32 MB',
     'Документ': 'Document',
     'Текст': 'Text',
     'Ввести текст': 'Enter text',

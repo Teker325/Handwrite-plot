@@ -1290,6 +1290,252 @@ def read_text(path: str) -> list[Block]:
     return blocks
 
 
+def _strip_md_inline(text: str) -> tuple[str, bool]:
+    s = text.strip()
+    whole_bold = False
+    m_bold = re.fullmatch(r"(\*\*|__)(.+?)\1", s)
+    if m_bold:
+        whole_bold = True
+        s = m_bold.group(2).strip()
+    # Images ![alt](url) -> alt, links [label](url) -> label
+    s = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", s)
+    s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)
+    # Inline code, emphasis, strikethrough
+    s = re.sub(r"`([^`]+)`", r"\1", s)
+    s = re.sub(r"(\*\*|__|~~)(.+?)\1", r"\2", s)
+    s = re.sub(r"(?<!\w)(\*|_)(.+?)\1(?!\w)", r"\2", s)
+    # Simple inline HTML tags
+    s = re.sub(r"</?[a-zA-Z][^>]*>", "", s)
+    # Unescape backslash-escaped punctuation
+    s = re.sub(r"\\([\\`*_{}\[\]()#+\-.!|>~])", r"\1", s)
+    return s.strip(), whole_bold
+
+
+def read_markdown(path: str, include_tables: bool = True) -> list[Block]:
+    try:
+        with open(path, "rb") as f:
+            raw_bytes = f.read()
+    except OSError as exc:
+        raise EngineError(f"Не удалось прочитать Markdown: {exc}") from exc
+    try:
+        content = raw_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        content = raw_bytes.decode("cp1251", errors="replace")
+
+    lines = content.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    # Strip optional YAML frontmatter at top of file
+    if lines and lines[0].strip() == "---":
+        for idx in range(1, len(lines)):
+            if lines[idx].strip() in ("---", "..."):
+                lines = lines[idx + 1:]
+                break
+
+    blocks: list[Block] = []
+    in_code = False
+    for raw_line in lines:
+        stripped = raw_line.replace("\u00a0", " ").strip()
+        if re.match(r"^(```|~~~)", stripped):
+            in_code = not in_code
+            continue
+        if not stripped:
+            continue
+        if in_code:
+            blocks.append(Block("p", stripped))
+            continue
+        # Horizontal rule
+        if re.fullmatch(r"([-*_])\s*\1\s*\1[\s\-*_]*", stripped):
+            continue
+        # Table row
+        if stripped.startswith("|") and stripped.endswith("|"):
+            if not include_tables:
+                continue
+            cells = [c.strip() for c in stripped.strip("|").split("|")]
+            if all(re.fullmatch(r":?-{2,}:?", c) or not c for c in cells):
+                continue
+            cleaned = [_strip_md_inline(c)[0] for c in cells]
+            cleaned = [c for c in cleaned if c]
+            if cleaned:
+                blocks.append(Block("p", " — ".join(cleaned), size=0.98))
+            continue
+        # Blockquote prefix
+        stripped = re.sub(r"^(?:>\s*)+", "", stripped).strip()
+        if not stripped:
+            continue
+        # Headings # .. ######
+        m_head = re.match(r"^(#{1,6})\s+(.+?)\s*#*$", stripped)
+        if m_head:
+            lvl = min(3, len(m_head.group(1)))
+            size = {1: 1.20, 2: 1.12, 3: 1.07}.get(lvl, 1.05)
+            txt, _ = _strip_md_inline(m_head.group(2))
+            if txt:
+                blocks.append(Block("h", txt, bold=True, size=size, level=lvl))
+            continue
+        # Unordered list
+        m_ul = re.match(r"^[-*+•—]\s+(.+)$", stripped)
+        if m_ul:
+            txt, bold = _strip_md_inline(m_ul.group(1))
+            if txt:
+                blocks.append(Block("li", txt, bold=bold, bullet="—"))
+            continue
+        # Ordered list
+        m_ol = re.match(r"^(\d+)[.)]\s+(.+)$", stripped)
+        if m_ol:
+            txt, bold = _strip_md_inline(m_ol.group(2))
+            if txt:
+                blocks.append(Block("li", txt, bold=bold, bullet=f"{m_ol.group(1)}."))
+            continue
+        txt, bold = _strip_md_inline(stripped)
+        if txt:
+            blocks.append(Block("p", txt, bold=bold))
+    if not blocks:
+        raise NoTextError("В Markdown-файле нет текста.")
+    return blocks
+
+
+def _odt_collect_bold_styles(root) -> set[str]:
+    ns = {
+        "style": "urn:oasis:names:tc:opendocument:xmlns:style:1.0",
+        "fo": "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0",
+    }
+    bold_styles: set[str] = set()
+    for st in root.findall(".//style:style", ns):
+        name = st.get(f"{{{ns['style']}}}name")
+        if not name:
+            continue
+        tprop = st.find("style:text-properties", ns)
+        if tprop is not None:
+            fw = (tprop.get(f"{{{ns['fo']}}}font-weight") or "").lower()
+            if fw in ("bold", "700", "800", "900"):
+                bold_styles.add(name)
+    return bold_styles
+
+
+def _odt_element_text(el, bold_styles: set[str]) -> tuple[str, bool]:
+    text_ns = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+    parts: list[str] = []
+    has_bold = (el.get(f"{{{text_ns}}}style-name") or "") in bold_styles
+
+    def walk(node, inherited_bold: bool):
+        nonlocal has_bold
+        if node.text:
+            parts.append(node.text)
+            if inherited_bold and node.text.strip():
+                has_bold = True
+        for child in node:
+            local = etree.QName(child).localname
+            if local == "s":
+                try:
+                    cnt = max(1, int(child.get(f"{{{text_ns}}}c") or "1"))
+                except ValueError:
+                    cnt = 1
+                parts.append(" " * min(cnt, 4))
+            elif local in ("tab", "line-break"):
+                parts.append(" ")
+            elif local in ("note", "annotation"):
+                pass
+            else:
+                child_bold = inherited_bold or ((child.get(f"{{{text_ns}}}style-name") or "") in bold_styles)
+                walk(child, child_bold)
+            if child.tail:
+                parts.append(child.tail)
+                if inherited_bold and child.tail.strip():
+                    has_bold = True
+
+    walk(el, has_bold)
+    txt = re.sub(r"[ \t\r\n]+", " ", "".join(parts).replace("\u00a0", " ")).strip()
+    return txt, has_bold
+
+
+def read_odt(path: str, include_tables: bool = True) -> list[Block]:
+    import zipfile
+    try:
+        with zipfile.ZipFile(path, "r") as zf:
+            if "content.xml" not in zf.namelist():
+                raise EngineError("В ODT-файле отсутствует content.xml.")
+            xml_bytes = zf.read("content.xml")
+    except EngineError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise EngineError(f"Не удалось открыть ODT: {exc}") from exc
+
+    try:
+        parser = etree.XMLParser(resolve_entities=False, no_network=True)
+        root = etree.fromstring(xml_bytes, parser=parser)
+    except Exception as exc:  # noqa: BLE001
+        raise EngineError(f"Не удалось разобрать content.xml в ODT: {exc}") from exc
+
+    office_ns = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+    text_ns = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+    body = root.find(f".//{{{office_ns}}}body/{{{office_ns}}}text")
+    if body is None:
+        raise NoTextError("В ODT-документе нет текста.")
+
+    bold_styles = _odt_collect_bold_styles(root)
+    blocks: list[Block] = []
+
+    def handle_node(node, in_list: bool = False):
+        local = etree.QName(node).localname
+        if local == "h":
+            txt, _ = _odt_element_text(node, bold_styles)
+            if txt:
+                try:
+                    lvl = max(1, int(node.get(f"{{{text_ns}}}outline-level") or "1"))
+                except ValueError:
+                    lvl = 1
+                size = {1: 1.20, 2: 1.12, 3: 1.07}.get(lvl, 1.05)
+                blocks.append(Block("h", txt, bold=True, size=size, level=lvl))
+        elif local == "p":
+            txt, bold = _odt_element_text(node, bold_styles)
+            if txt:
+                if in_list:
+                    blocks.append(Block("li", txt, bold=bold, bullet="—"))
+                else:
+                    blocks.append(Block("p", txt, bold=bold))
+        elif local == "list":
+            for item in node:
+                if etree.QName(item).localname in ("list-item", "list-header"):
+                    for child in item:
+                        handle_node(child, in_list=True)
+        elif local == "section":
+            for child in node:
+                handle_node(child, in_list=in_list)
+        elif local == "table":
+            if not include_tables:
+                return
+            rows = [r for r in node if etree.QName(r).localname == "table-row"]
+            max_cols = 0
+            parsed_rows = []
+            for r in rows:
+                cells = [c for c in r if etree.QName(c).localname == "table-cell"]
+                max_cols = max(max_cols, len(cells))
+                parsed_rows.append(cells)
+            if max_cols <= 1:
+                for cells in parsed_rows:
+                    for c in cells:
+                        for child in c:
+                            handle_node(child, in_list=False)
+            else:
+                for cells in parsed_rows:
+                    row_texts = []
+                    for c in cells:
+                        ps = []
+                        for child in c:
+                            if etree.QName(child).localname in ("p", "h"):
+                                t, _ = _odt_element_text(child, bold_styles)
+                                if t:
+                                    ps.append(t)
+                        if ps:
+                            row_texts.append(" ".join(ps))
+                    if row_texts:
+                        blocks.append(Block("p", " — ".join(row_texts), size=0.98))
+
+    for child in body:
+        handle_node(child, in_list=False)
+    if not blocks:
+        raise NoTextError("В ODT-документе нет текста.")
+    return blocks
+
+
 def read_document(path: str, cfg: Config) -> list[Block]:
     ext = os.path.splitext(path)[1].lower()
     if ext == ".docx":
@@ -1298,7 +1544,11 @@ def read_document(path: str, cfg: Config) -> list[Block]:
         return read_pdf(path)
     if ext == ".txt":
         return read_text(path)
-    raise EngineError("Поддерживаются файлы DOCX, PDF и TXT.")
+    if ext == ".md":
+        return read_markdown(path, include_tables=cfg.include_tables)
+    if ext == ".odt":
+        return read_odt(path, include_tables=cfg.include_tables)
+    raise EngineError("Поддерживаются файлы DOCX, PDF, ODT, MD и TXT.")
 
 
 def apply_document_options(blocks: list[Block], cfg: Config) -> list[Block]:
@@ -2379,7 +2629,7 @@ def document_meta(path: str):
             info["preview"] = re.sub(r"\s+", " ", " ".join(p.text for p in doc.paragraphs[:4]))[:280]
         except Exception:
             pass
-    elif ext == ".txt":
+    elif ext in (".txt", ".md"):
         try:
             with open(path, "rb") as f:
                 raw = f.read().decode("utf-8-sig", errors="replace")
@@ -2387,6 +2637,14 @@ def document_meta(path: str):
             info["pages"] = 0
             info["paragraphs"] = len(lines)
             info["preview"] = re.sub(r"\s+", " ", " ".join(lines[:4]))[:280]
+        except Exception:
+            pass
+    elif ext == ".odt":
+        try:
+            blocks = read_odt(path, include_tables=True)
+            info["pages"] = 0
+            info["paragraphs"] = len(blocks)
+            info["preview"] = re.sub(r"\s+", " ", " ".join(b.text for b in blocks[:4]))[:280]
         except Exception:
             pass
     return info

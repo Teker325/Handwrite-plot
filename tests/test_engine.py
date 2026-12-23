@@ -850,6 +850,90 @@ class EngineTests(unittest.TestCase):
         self.assertNotIn("\u00b0", missing2)
         self.assertNotIn("  ", text2)
 
+    def test_markdown_and_odt_document_support(self):
+        import tempfile
+        import zipfile
+        import server
+
+        md_text = (
+            "---\ntitle: Тест\n---\n\n"
+            "# Заголовок лекции\n\n"
+            "Обычный **жирный** текст со [ссылкой](https://example.com) и `кодом`.\n\n"
+            "## Подзаголовок\n"
+            "- Первый пункт\n"
+            "2. Второй пункт\n\n"
+            "| Поле | Значение |\n"
+            "|------|----------|\n"
+            "| Год  | 1569     |\n"
+        )
+
+        odt_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content
+    xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+    xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+    xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+    xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+    xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+  <office:automatic-styles>
+    <style:style style:name="T1" style:family="text">
+      <style:text-properties fo:font-weight="bold"/>
+    </style:style>
+  </office:automatic-styles>
+  <office:body>
+    <office:text>
+      <text:h text:outline-level="1">Тема из LibreOffice</text:h>
+      <text:p>Обычный<text:s text:c="2"/>абзац с <text:span text:style-name="T1">выделением</text:span>.</text:p>
+      <text:list>
+        <text:list-item><text:p>Пункт списка ODT</text:p></text:list-item>
+      </text:list>
+      <table:table>
+        <table:table-row>
+          <table:table-cell><text:p>Колонка 1</text:p></table:table-cell>
+          <table:table-cell><text:p>Колонка 2</text:p></table:table-cell>
+        </table:table-row>
+      </table:table>
+    </office:text>
+  </office:body>
+</office:document-content>
+"""
+        old_uploads = server.UPLOADS
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                server.UPLOADS = td
+                # Markdown via store_document + engine.prepare
+                md_meta = server.store_document("notes.md", md_text.encode("utf-8"))
+                self.assertEqual(md_meta["kind"], "MD")
+                md_src = os.path.join(td, md_meta["id"], "source.md")
+                md_blocks = engine.read_document(md_src, engine.Config())
+                self.assertEqual(md_blocks[0].kind, "h")
+                self.assertEqual(md_blocks[0].text, "Заголовок лекции")
+                self.assertIn("ссылкой", md_blocks[1].text)
+                self.assertNotIn("https://", md_blocks[1].text)
+                self.assertTrue(any(b.kind == "li" and b.bullet == "—" for b in md_blocks))
+                self.assertTrue(any("Год — 1569" in b.text for b in md_blocks))
+                self.assertGreaterEqual(engine.prepare(md_src, FONT, engine.Config()).page_count, 1)
+
+                # ODT via store_document + engine.prepare
+                odt_tmp = os.path.join(td, "sample.odt")
+                with zipfile.ZipFile(odt_tmp, "w", zipfile.ZIP_DEFLATED) as zf:
+                    zf.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+                    zf.writestr("content.xml", odt_xml.encode("utf-8"))
+                with open(odt_tmp, "rb") as f:
+                    odt_bytes = f.read()
+                odt_meta = server.store_document("lecture.odt", odt_bytes)
+                self.assertEqual(odt_meta["kind"], "ODT")
+                odt_src = os.path.join(td, odt_meta["id"], "source.odt")
+                odt_blocks = engine.read_document(odt_src, engine.Config())
+                self.assertEqual(odt_blocks[0].kind, "h")
+                self.assertEqual(odt_blocks[0].text, "Тема из LibreOffice")
+                self.assertTrue(odt_blocks[1].bold)
+                self.assertIn("выделением", odt_blocks[1].text)
+                self.assertEqual(odt_blocks[2].kind, "li")
+                self.assertIn("Колонка 1 — Колонка 2", odt_blocks[3].text)
+                self.assertGreaterEqual(engine.prepare(odt_src, FONT, engine.Config()).page_count, 1)
+        finally:
+            server.UPLOADS = old_uploads
+
 
 if __name__ == "__main__":
     unittest.main()

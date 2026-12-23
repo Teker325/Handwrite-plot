@@ -961,7 +961,7 @@ async function uploadFont(file) {
 async function uploadDoc(file) {
   if (state.uploading) return;
   const ext = (file.name.split('.').pop() || '').toLowerCase();
-  if (!['docx', 'pdf', 'txt'].includes(ext)) { toast('Нужен файл DOCX, PDF или TXT.', 'error'); return; }
+  if (!['docx', 'pdf', 'odt', 'md', 'txt'].includes(ext)) { toast('Нужен файл DOCX, PDF, ODT, MD или TXT.', 'error'); return; }
   if (file.size > 32 * 1024 * 1024) { toast('Файл больше 32 МБ.', 'error'); return; }
   state.uploading = true;
   $('#dropzone').classList.add('busy');
@@ -983,15 +983,20 @@ async function uploadDoc(file) {
 
 const DOC_MIME_EXT = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.oasis.opendocument.text': 'odt',
   'application/pdf': 'pdf',
   'application/x-pdf': 'pdf',
+  'text/markdown': 'md',
+  'text/x-markdown': 'md',
   'text/plain': 'txt'
 };
 
 function documentExtension(file) {
   const name = (file?.name || '').toLowerCase();
   if (name.endsWith('.docx')) return 'docx';
+  if (name.endsWith('.odt')) return 'odt';
   if (name.endsWith('.pdf')) return 'pdf';
+  if (name.endsWith('.md')) return 'md';
   if (name.endsWith('.txt')) return 'txt';
   return DOC_MIME_EXT[(file?.type || '').toLowerCase()] || '';
 }
@@ -1193,7 +1198,9 @@ function setDoc(doc, { switchMode = true } = {}) {
   try { localStorage.setItem('pero.doc', doc.id); } catch (_) {}
   $('#dropzone').hidden = true;
   $('#docCard').hidden = false;
-  $('#docCard').querySelector('.doc-icon').textContent = doc.kind === 'PDF' ? 'P' : (doc.kind === 'TXT' ? 'T' : 'W');
+  $('#docCard').querySelector('.doc-icon').textContent = ({
+    PDF: 'P', ODT: 'O', MD: 'M', TXT: 'T'
+  }[doc.kind] || 'W');
   $('#docName').textContent = doc.filename;
   const bits = [doc.kind, fmtBytes(doc.size), fmt(doc.chars) + ' зн.'];
   if (doc.kind === 'PDF' && doc.pages) bits.push(doc.pages + ' стр.');
