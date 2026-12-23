@@ -838,6 +838,18 @@ class EngineTests(unittest.TestCase):
         finally:
             server.UPLOADS = old_uploads
 
+    def test_tabs_and_multiple_spaces_collapse_after_numbers(self):
+        font = engine.Font(FONT)
+        text, missing, _repl = font.canonicalize("1.\tМагдебургское право. 2.\t\tВеликое   княжество")
+        self.assertEqual(text, "1. Магдебургское право. 2. Великое княжество")
+        self.assertNotIn("  ", text)
+        self.assertEqual(missing, [])
+
+        # Degree sign after N (e.g. "N° 1") should not leave a missing-glyph hole
+        text2, missing2, _repl2 = font.canonicalize("Семинар N\u00b0 1.")
+        self.assertNotIn("\u00b0", missing2)
+        self.assertNotIn("  ", text2)
+
 
 if __name__ == "__main__":
     unittest.main()

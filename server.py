@@ -87,7 +87,7 @@ CACHE = os.path.join(DATA, "cache")
 for _d in (UPLOADS, CUSTOM_FONTS, JOBS, CACHE):
     os.makedirs(_d, exist_ok=True)
 
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.0.4"
 GITHUB_REPO = "Teker325/Handwrite-plot"
 GITHUB_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"

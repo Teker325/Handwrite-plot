@@ -50,7 +50,7 @@ try {
 $appDir = Join-Path $root "dist-electron\Handwrite-plot-win32-x64"
 
 # 3. Portable ZIP ------------------------------------------------------------
-$portable = Join-Path $root "Handwrite-plot-1.0.3-portable.zip"
+$portable = Join-Path $root "Handwrite-plot-1.0.4-portable.zip"
 if (Test-Path $portable) { Remove-Item $portable -Force }
 $tarCmd = Get-Command tar.exe -ErrorAction SilentlyContinue
 if ($tarCmd) {
@@ -78,7 +78,7 @@ if ($isccCandidates.Count -gt 0) {
     $iscc = $isccCandidates[0]
     & $iscc (Join-Path $root "packaging\installer.iss")
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
-    Write-Host "Installer: $(Join-Path $root 'installer\Handwrite-plot-1.0.3-setup.exe')"
+    Write-Host "Installer: $(Join-Path $root 'installer\Handwrite-plot-1.0.4-setup.exe')"
 } else {
     Write-Host "Inno Setup not found; installer skipped. Install JRSoftware.InnoSetup."
 }

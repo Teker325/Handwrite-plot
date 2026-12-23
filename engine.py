@@ -899,18 +899,26 @@ class Font:
         """
         replacements: dict[str, str] = {}
         text = (text.replace("\u00a0", " ").replace("\u2009", " ")
-                .replace("\u202f", " ").replace("\t", "    ")
+                .replace("\u202f", " ").replace("\t", " ")
                 .replace("\r", " ").replace("\n", " "))
         # A soft hyphen inside a word is a real hyphen in many PDFs; at a line
         # break it is just a hyphenation mark and must disappear.
         text = re.sub("\u00ad(?=[0-9A-Za-zА-Яа-яЁё])", "-", text)
         text = text.replace("\u00ad", "")
+        # Replace "N°" / "Nº" cleanly when the degree/ordinal glyph is missing.
+        for deg in ("\u00b0", "\u00ba"):
+            if ("N" + deg) in text and deg not in self.glyphs:
+                for repl in ("No", "Nо", "N"):
+                    if all(c in self.glyphs for c in repl):
+                        text = text.replace("N" + deg, repl)
+                        replacements["N" + deg] = repl
+                        break
         rules = [
             ("\u2212", "-"), ("\u2011", "-"), ("\u2010", "-"),
             ("\u2012", "-"), ("\u2013", "-"), ("\u2014", "-"),
             ("\u2026", "..."), ("\u00d7", "x"), ("\u00ab", '"'), ("\u00bb", '"'),
             ("\u2018", "'"), ("\u2019", "'"), ("\u201c", '"'), ("\u201d", '"'),
-            ("\u201e", '"'), ("\u2116", "No"),
+            ("\u201e", '"'), ("\u2116", "No"), ("\u2116", "Nо"), ("\u2116", "N"),
         ]
         for src, dst in rules:
             if src in text and src not in self.glyphs:
@@ -923,7 +931,9 @@ class Font:
         if "Ё" in text and "Ё" not in self.glyphs and "Е" in self.glyphs:
             text = text.replace("Ё", "Е")
             replacements["Ё"] = "Е"
-        text = re.sub(r"[ ]{2,}", lambda m: " " * len(m.group(0)), text)
+        # Collapse runs of spaces (e.g. tabs after "1.", "2.") inside the line
+        # into a single word space while preserving any intentional leading spaces.
+        text = re.sub(r"(?<=\S)[ ]{2,}", " ", text)
         missing = sorted({c for c in text if not c.isspace() and c not in self.glyphs})
         return text, missing, replacements
 
@@ -1587,7 +1597,7 @@ class Layout:
             self.add_gap(self.pending_gap)
         self.pending_gap = 0
         text = ((block.bullet + " ") if block.bullet else "") + block.text
-        text = text.replace("\t", "    ").strip()
+        text = re.sub(r"[ \t]+", " ", text).strip()
         if not text:
             return
         size = block.size * (self.cfg.heading_scale if block.kind == "h" else 1.0)
