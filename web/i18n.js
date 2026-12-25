@@ -59,8 +59,11 @@
     'Первая страница': 'First page',
     'Начать текст с строки': 'Start text at line',
     'Только для первого листа:': 'First sheet only:',
+    '— без отступа,': '— no offset,',
+    '— текст начнётся с пятой строки. Остальные страницы не меняются.': '— text starts at line 5. Other pages are unchanged.',
     'Заполнение поля': 'Field fill',
     'Сетка ещё не рассчитана': 'The grid is not calculated yet',
+    'Сетка рассчитана': 'Grid calculated',
     'Подогнать шаг': 'Fit the pitch',
     'Строчные = ½ шага': 'X-height = ½ pitch',
     'Сбросить сетку': 'Reset grid',
@@ -192,19 +195,33 @@
     'Загрузите документ, чтобы увидеть раскладку': 'Load a document to see the layout',
     'Начните с документа': 'Start with a document',
     'Перетащите DOCX или PDF в панель слева либо вставьте файл через':
-      'Drop a DOCX or PDF into the left panel, or paste a file with',
+      'Drop a DOCX, PDF, ODT, MD or TXT into the left panel, or paste a file with',
+    '. Текст разложится по тетрадным линиям, а справа появится настоящий рукописный лист.':
+      '. The text will be laid out on ruled lines, and a handwritten sheet will appear on the right.',
+    'документ': 'document',
+    'настройки': 'settings',
     'Посмотреть на примере': 'View the demo',
     'Раскладываю текст…': 'Laying out the text…',
     'Экспорт': 'Export',
     'Собрать листы': 'Build sheets',
     'Сгенерировать': 'Generate',
     'Готовлю…': 'Preparing…',
+    'Готовлю задание…': 'Preparing job…',
+    'Читаю документ и раскладываю строки': 'Reading document and laying out lines',
+    'Страницы готовы к отрисовке': 'Pages ready to render',
+    'Собираю архив': 'Building archive',
+    'Ошибка генерации': 'Generation error',
     'Один лист = один SVG, один G-code и один PDF. В архив также попадут настройки и общий PDF.':
       'One sheet = one SVG, one G-code and one PDF. The archive also contains settings and the combined PDF.',
     'Результат': 'Result',
     'Листы готовы': 'Sheets are ready',
+    'Листов': 'Sheets',
+    'Знаков': 'Characters',
+    'Подъёмов': 'Lifts',
+    'Время': 'Time',
     'Удалить работу': 'Delete job',
     'Сохранённые работы (data/jobs)': 'Saved jobs (data/jobs)',
+    'без лимита': 'no limit',
     'Очистить все': 'Clear all',
     'Папка jobs пуста.': 'The jobs folder is empty.',
     'Работа удалена': 'Job deleted',
@@ -213,6 +230,66 @@
     'Сохранено:': 'Saved:',
     'Не удалось сохранить:': 'Failed to save:',
     'Скачивание начато:': 'Download started:',
+    '0 знаков': '0 chars',
+    'Сначала дождитесь предпросмотра.': 'Wait for the preview first.',
+    'Нужен SVG-шрифт.': 'Choose an SVG font.',
+    'Шрифт больше 8 МБ.': 'Font file is larger than 8 MB.',
+    'Нужен файл DOCX, PDF, ODT, MD или TXT.': 'Choose a DOCX, PDF, ODT, MD or TXT file.',
+    'Файл больше 32 МБ.': 'File is larger than 32 MB.',
+    'Не удалось прочитать файл.': 'Could not read the file.',
+    'Генерация идёт слишком долго. Проверьте папку data/jobs.': 'Generation is taking too long. Check the data/jobs folder.',
+    'Не удалось сгенерировать листы.': 'Failed to generate sheets.',
+    'Не удалось остановить сервер. Проверьте консоль.': 'Could not stop the server. Check the console.',
+    'Переносы по слогам недоступны: не найден словарь pyphen. Проверьте папку vendor в приложении.':
+      'Hyphenation unavailable: pyphen dictionary not found. Check the vendor folder in the app.',
+    'Высота букв больше 0,75 шага строк - строки могут слипаться.':
+      'X-height exceeds 0.75 of line pitch — lines may touch.',
+    'Рамка заходит в текстовое поле: уменьшите отступ рамки или увеличьте поля.':
+      'Frame overlaps the text area: reduce frame inset or increase margins.',
+    'Слишком узкое текстовое поле: увеличьте ширину листа или уменьшите поля.':
+      'Text area is too narrow: increase sheet width or reduce margins.',
+    'Преобразование страниц: не выбрано ни одной существующей страницы.':
+      'Page transform: no existing pages selected.',
+    'В файле нет элемента <font> (это не SVG-шрифт).': 'No <font> element in file (not an SVG font).',
+    'SVG-шрифт не содержит глифов с путями.': 'SVG font contains no glyphs with paths.',
+    'Для DOCX нужен пакет python-docx.': 'DOCX support requires the python-docx package.',
+    'Для PDF нужен PyMuPDF.': 'PDF support requires PyMuPDF.',
+    'В PDF нет текстового слоя - похоже, это скан или фотография. Распознайте текст (OCR) и сохраните PDF с текстом.':
+      'PDF has no text layer — it looks like a scan or photo. Run OCR and save a searchable PDF.',
+    'Введите текст.': 'Enter some text.',
+    'В Markdown-файле нет текста.': 'No text found in the Markdown file.',
+    'В ODT-файле отсутствует content.xml.': 'ODT file is missing content.xml.',
+    'В ODT-документе нет текста.': 'No text found in the ODT document.',
+    'Поддерживаются файлы DOCX, PDF, ODT, MD и TXT.': 'Supported formats: DOCX, PDF, ODT, MD and TXT.',
+    'В документе не найден текст для вывода.': 'No printable text found in the document.',
+    'После очистки текста не осталось символов.': 'No characters left after cleaning the text.',
+    'Не удалось разложить текст по строкам.': 'Could not lay out the text into lines.',
+    'В документе нет текста.': 'No text found in the document.',
+    'Ключ варианта должен быть одним символом.': 'Variant key must be a single character.',
+    'Файл не похож на DOCX (нет ZIP-сигнатуры).': 'File does not look like a DOCX (missing ZIP signature).',
+    'Файл не похож на ODT (нет ZIP-сигнатуры).': 'File does not look like an ODT (missing ZIP signature).',
+    'Файл не похож на PDF (нет сигнатуры %PDF).': 'File does not look like a PDF (missing %PDF signature).',
+    'Текст слишком большой (лимит 2 МБ).': 'Text is too large (2 MB limit).',
+    'Недопустимый идентификатор работы.': 'Invalid job ID.',
+    'Работа не найдена.': 'Job not found.',
+    'Нельзя удалить работу, пока она выполняется.': 'Cannot delete a job while it is running.',
+    'Документ не найден.': 'Document not found.',
+    'Документ не найден. Загрузите его заново.': 'Document not found. Upload it again.',
+    'Исходный файл потерян.': 'Source file is missing.',
+    'Не выбрано ни одной страницы.': 'No pages selected.',
+    'Файл не найден': 'File not found',
+    'Слишком большой файл (лимит 64 МБ).': 'File is too large (64 MB limit).',
+    'Запрос отклонён.': 'Request rejected.',
+    'Задание не найдено': 'Job not found',
+    'Недопустимый путь': 'Invalid path',
+    'Страница не найдена': 'Page not found',
+    'Файл не передан.': 'No file provided.',
+    'Файл больше 32 МБ. Разделите документ.': 'File is larger than 32 MB. Split the document.',
+    'Демонстрационный файл не найден.': 'Demo file not found.',
+    'Нужен однолинейный SVG-шрифт (SVG Font).': 'Choose a single-line SVG font (SVG Font).',
+    'SVG-шрифт больше 8 МБ.': 'SVG font is larger than 8 MB.',
+    'Сначала загрузите документ.': 'Upload a document first.',
+    'Выключение разрешено только с локального компьютера.': 'Shutdown is only allowed from the local computer.',
     'Обновление': 'Update',
     'Доступна новая версия': 'New version available',
     'Доступно обновление': 'Update available',
@@ -244,6 +321,7 @@
     'Handwrite-plot закрыт': 'Handwrite-plot closed',
     'Документы и готовые листы сохранены в папке':
       'Documents and generated sheets are saved in',
+    '. Эту вкладку можно закрыть.': '. You can close this tab.',
     'Чтобы начать снова, запустите': 'To start again, run'
   };
 
@@ -257,8 +335,17 @@
     'Открыть папку с данными': 'Open the data folder',
     'Закрыть Handwrite-plot': 'Close Handwrite-plot',
     'Выключить приложение': 'Close the application',
+    'Источник текста': 'Text source',
     'Загрузить документ': 'Load a document',
     'Заменить документ': 'Replace the document',
+    'Название (для архива), необязательно': 'Title (for archive), optional',
+    'Название текста': 'Text title',
+    'Введите или вставьте текст…\n# Заголовок · ## Подзаголовок · - пункт списка': 'Enter or paste text…\n# Heading · ## Subheading · - list item',
+    'Текст для листа': 'Text for the sheet',
+    'Стиль вариантов букв': 'Glyph variant style',
+    'Открыть страницу обновления на GitHub': 'Open the update page on GitHub',
+    'Версия устарела': 'Version outdated',
+    'Предпросмотр рукописного листа': 'Handwritten sheet preview',
     'Настройки': 'Settings',
     'Повернуть лист': 'Rotate the sheet',
     'например $3=3 для GRBL': 'for example $3=3 for GRBL',
@@ -277,7 +364,7 @@
   };
 
   const HELP_EN = `
-    <p><b>1. Document.</b> Load a DOCX or PDF with a text layer, or paste a file with <b>Ctrl+V</b>. Scans without OCR will not work — the app does not recognise images.</p>
+    <p><b>1. Document.</b> Load a DOCX, PDF, ODT, MD or TXT file (or switch to <b>Text</b> mode to type directly), or paste a file with <b>Ctrl+V</b>. Scans without OCR will not work — the app does not recognise images.</p>
     <p><b>2. Sheet.</b> Choose the format, margins and frame. The “Ruling” tab controls line count and pitch, x-height and the optional start line on the first sheet.</p>
     <p><b>3. Handwriting.</b> Pick a bundled font or upload your own single-line SVG font. Joins, glyph variants and position jitter make the text look alive.</p>
     <p><b>Headings.</b> H1/H2+ bold can be switched off. Blank lines before and after headings are configured separately.</p>
@@ -326,6 +413,8 @@
     if (m) return preserveSpace(raw, `Delete font “${m[1]}”?`);
     m = key.match(/^Настройки загружены, но шрифт «(.*)» не найден\.$/);
     if (m) return preserveSpace(raw, `Settings loaded, but font “${m[1]}” was not found.`);
+    m = key.match(/^Лист (\d+) из (\d+)$/);
+    if (m) return preserveSpace(raw, `Page ${m[1]} of ${m[2]}`);
     m = key.match(/^Лист (\d+)$/);
     if (m) return preserveSpace(raw, `Page ${m[1]}`);
     m = key.match(/^Лист (\d+) ·/);
@@ -333,30 +422,51 @@
     m = key.match(/^Готово: (\d+) (?:лист|листа|листов)$/);
     if (m) return preserveSpace(raw, `Done: ${m[1]} page${m[1] === '1' ? '' : 's'}`);
     m = key.match(/^(\d+) (?:лист|листа|листов) готовы$/);
-    if (m) return preserveSpace(raw, `${m[1]} pages ready`);
+    if (m) return preserveSpace(raw, `${m[1]} page${m[1] === '1' ? '' : 's'} ready`);
+    m = key.match(/^(\d+) (?:лист|листа|листов) · (.*)$/);
+    if (m) return preserveSpace(raw, `${m[1]} page${m[1] === '1' ? '' : 's'} · ${translateText(m[2])}`);
     m = key.match(/^(\d+) лист(?:а|ов)?$/);
     if (m) return preserveSpace(raw, `${m[1]} page${m[1] === '1' ? '' : 's'}`);
     m = key.match(/^(\d+) (?:страница|страницы|страниц)$/);
     if (m) return preserveSpace(raw, `${m[1]} page${m[1] === '1' ? '' : 's'}`);
     m = key.match(/·\s*(\d+) (?:страница|страницы|страниц)$/);
-    if (m) return preserveSpace(raw, key.replace(/·\s*\d+ (?:страница|страницы|страниц)$/, `· ${m[1]} pages`));
-    if (key.startsWith('Заменены отсутствующие символы:')) {
-      return preserveSpace(raw, key.replace('Заменены отсутствующие символы:', 'Missing characters replaced:'));
-    }
-    if (key.startsWith('В шрифте нет')) {
-      return preserveSpace(raw, key.replace('В шрифте нет', 'Font lacks'));
-    }
-    if (key.startsWith('Верх первой строки')) {
-      return preserveSpace(raw, key.replace('Верх первой строки выходит за верхнее поле на', 'First line is above the top margin by'));
-    }
-    if (key.startsWith('Сетка не помещается')) {
-      return preserveSpace(raw, key.replace('Сетка не помещается в поле: нужно', 'The grid does not fit: need'));
-    }
-    if (key.startsWith('Стартовая строка')) {
-      return preserveSpace(raw, key.replace('Стартовая строка', 'Start line'));
-    }
+    if (m) return preserveSpace(raw, key.replace(/·\s*\d+ (?:страница|страницы|страниц)$/, `· ${m[1]} page${m[1] === '1' ? '' : 's'}`));
+    m = key.match(/^Заменены отсутствующие символы: (.*)$/);
+    if (m) return preserveSpace(raw, `Missing characters replaced: ${m[1]}`);
+    m = key.match(/^В шрифте нет (\d+) симв\.: (.*)$/);
+    if (m) return preserveSpace(raw, `Missing ${m[1]} character${m[1] === '1' ? '' : 's'} in font: ${m[2]}`);
+    m = key.match(/^Верх первой строки выше листа на ([\d.,]+) мм\.$/);
+    if (m) return preserveSpace(raw, `Top of the first line is above the sheet by ${m[1]} mm.`);
+    m = key.match(/^Верх первой строки выходит за верхнее поле на ([\d.,]+) мм\.$/);
+    if (m) return preserveSpace(raw, `Top of the first line exceeds the top margin by ${m[1]} mm.`);
+    m = key.match(/^Низ последней строки ниже листа на ([\d.,]+) мм\.$/);
+    if (m) return preserveSpace(raw, `Bottom of the last line is below the sheet by ${m[1]} mm.`);
+    m = key.match(/^Низ последней строки выходит за нижнее поле на ([\d.,]+) мм\.$/);
+    if (m) return preserveSpace(raw, `Bottom of the last line exceeds the bottom margin by ${m[1]} mm.`);
+    m = key.match(/^Сетка не помещается в поле: нужно ([\d.,]+)% высоты\.$/);
+    if (m) return preserveSpace(raw, `The grid does not fit the text area: needs ${m[1]}% of height.`);
+    m = key.match(/^Стартовая строка (\d+) больше числа строк (\d+); на первой странице оставлено (\d+) пустых строк\.$/);
+    if (m) return preserveSpace(raw, `Start line ${m[1]} exceeds line count ${m[2]}; left ${m[3]} blank lines on the first page.`);
     m = key.match(/^Слишком длинных слов без переноса: (\d+)/);
-    if (m) return preserveSpace(raw, `Overlong words force-wrapped across lines: ${m[1]}`);
+    if (m) return preserveSpace(raw, `Overlong words force-wrapped across lines: ${m[1]}.`);
+    m = key.match(/^Сохранено: (.*)$/);
+    if (m) return preserveSpace(raw, `Saved: ${m[1]}`);
+    m = key.match(/^Не удалось сохранить: (.*)$/);
+    if (m) return preserveSpace(raw, `Failed to save: ${m[1] === 'файл' ? 'file' : m[1]}`);
+    m = key.match(/^Скачивание начато: (.*)$/);
+    if (m) return preserveSpace(raw, `Download started: ${m[1]}`);
+    m = key.match(/^Доступна версия v([\d.]+) \(текущая v([\d.]+)\)$/);
+    if (m) return preserveSpace(raw, `Version v${m[1]} available (current v${m[2]})`);
+    m = key.match(/^Доступна версия v(.*)$/);
+    if (m) return preserveSpace(raw, `Version v${m[1]} available`);
+    m = key.match(/^Доступна v(.*)$/);
+    if (m) return preserveSpace(raw, `v${m[1]} available`);
+    m = key.match(/^На GitHub вышла версия Handwrite-plot v([\d.]+) \(сейчас установлена v([\d.]+)\)\.$/);
+    if (m) return preserveSpace(raw, `Handwrite-plot v${m[1]} is available on GitHub (currently installed: v${m[2]}).`);
+    m = key.match(/^Удалено работ: (\d+)$/);
+    if (m) return preserveSpace(raw, `Deleted jobs: ${m[1]}`);
+    m = key.match(/^автоочистка: до (\d+)$/);
+    if (m) return preserveSpace(raw, `auto-cleanup: up to ${m[1]}`);
     m = key.match(/^до (\d+) строк$/);
     if (m) return preserveSpace(raw, `up to ${m[1]} lines`);
     m = key.match(/^до (\d+) строк · рекоменд\. шаг ([\d.,]+) мм · низ ([\d.,]+) мм$/);
@@ -367,18 +477,64 @@
     if (m) return preserveSpace(raw, `bottom ${m[1]} mm`);
     m = key.match(/^Шаг подогнан: ([\d.,]+) мм$/);
     if (m) return preserveSpace(raw, `Pitch fitted: ${m[1]} mm`);
+    m = key.match(/^([\d\s\u00a0.,]+) знаков · ([\d\s\u00a0.,]+) (?:слово|слова|слов)$/);
+    if (m) return preserveSpace(raw, `${m[1]} chars · ${m[2]} word${m[2].trim() === '1' ? '' : 's'}`);
+    m = key.match(/^([\d\s\u00a0.,]+) знаков · ([\d\s\u00a0.,]+) подъёмов · ([\d.,]+) м линии$/);
+    if (m) return preserveSpace(raw, `${m[1]} chars · ${m[2]} lifts · ${m[3]} m of line`);
+    m = key.match(/^([\d\s\u00a0.,]+) зн\. · ([\d\s\u00a0.,]+) подъёмов · ([\d.,]+) м$/);
+    if (m) return preserveSpace(raw, `${m[1]} chars · ${m[2]} lifts · ${m[3]} m`);
     m = key.match(/^(.+) зн\.$/);
     if (m) return preserveSpace(raw, `${m[1]} chars`);
     m = key.match(/^(\d+) стр\.$/);
     if (m) return preserveSpace(raw, `${m[1]} pages`);
-    m = key.match(/^(\d+) глифов · (\d+) вариантов$/);
+    m = key.match(/^([\d\s\u00a0]+) глифов · (\d+) вариантов$/);
     if (m) return preserveSpace(raw, `${m[1]} glyphs · ${m[2]} variants`);
-    m = key.match(/^(\d+) глифов · без вариантов$/);
+    m = key.match(/^([\d\s\u00a0]+) глифов · без вариантов$/);
     if (m) return preserveSpace(raw, `${m[1]} glyphs · no variants`);
-    m = key.match(/^(\d+) подъёмов$/);
+    m = key.match(/^([\d\s\u00a0]+) подъёмов$/);
     if (m) return preserveSpace(raw, `${m[1]} lifts`);
-    m = key.match(/^(\d+) знаков · (\d+) подъёмов · ([\d.,]+) м линии$/);
-    if (m) return preserveSpace(raw, `${m[1]} chars · ${m[2]} lifts · ${m[3]} m of line`);
+    m = key.match(/^Не удалось загрузить шрифты: (.*)$/);
+    if (m) return preserveSpace(raw, `Failed to load fonts: ${translateText(m[1])}`);
+    m = key.match(/^Потеряна связь с заданием: (.*)$/);
+    if (m) return preserveSpace(raw, `Lost connection to job: ${translateText(m[1])}`);
+    m = key.match(/^Не удалось прочитать SVG-шрифт: (.*)$/);
+    if (m) return preserveSpace(raw, `Could not read SVG font: ${m[1]}`);
+    m = key.match(/^Не удалось открыть DOCX: (.*)$/);
+    if (m) return preserveSpace(raw, `Could not open DOCX: ${m[1]}`);
+    m = key.match(/^Не удалось открыть PDF: (.*)$/);
+    if (m) return preserveSpace(raw, `Could not open PDF: ${m[1]}`);
+    m = key.match(/^Не удалось прочитать текст: (.*)$/);
+    if (m) return preserveSpace(raw, `Could not read text: ${m[1]}`);
+    m = key.match(/^Не удалось прочитать Markdown: (.*)$/);
+    if (m) return preserveSpace(raw, `Could not read Markdown: ${m[1]}`);
+    m = key.match(/^Не удалось открыть ODT: (.*)$/);
+    if (m) return preserveSpace(raw, `Could not open ODT: ${m[1]}`);
+    m = key.match(/^Не удалось разобрать content\.xml в ODT: (.*)$/);
+    if (m) return preserveSpace(raw, `Could not parse content.xml in ODT: ${m[1]}`);
+    m = key.match(/^Шрифт не читается: (.*)$/);
+    if (m) return preserveSpace(raw, `Font could not be read: ${m[1]}`);
+    m = key.match(/^Не удалось декодировать файл: (.*)$/);
+    if (m) return preserveSpace(raw, `Could not decode file: ${m[1]}`);
+    m = key.match(/^Не удалось декодировать шрифт: (.*)$/);
+    if (m) return preserveSpace(raw, `Could not decode font: ${m[1]}`);
+    m = key.match(/^Не удалось декодировать JSON: (.*)$/);
+    if (m) return preserveSpace(raw, `Could not decode JSON: ${m[1]}`);
+    m = key.match(/^Не удалось удалить шрифт: (.*)$/);
+    if (m) return preserveSpace(raw, `Could not delete font: ${m[1]}`);
+    m = key.match(/^Некорректный JSON вариантов: (.*)$/);
+    if (m) return preserveSpace(raw, `Invalid variants JSON: ${m[1]}`);
+    m = key.match(/^Некорректный JSON: (.*)$/);
+    if (m) return preserveSpace(raw, `Invalid JSON: ${m[1]}`);
+    m = key.match(/^Внутренняя ошибка: (.*)$/);
+    if (m) return preserveSpace(raw, `Internal error: ${m[1]}`);
+    m = key.match(/^Ошибка (\d+)$/);
+    if (m) return preserveSpace(raw, `Error ${m[1]}`);
+    m = key.match(/^У варианта «(.*)» нет массива paths\.$/);
+    if (m) return preserveSpace(raw, `Variant “${m[1]}” is missing a paths array.`);
+    m = key.match(/^Путь варианта «(.*)» должен быть строкой\.$/);
+    if (m) return preserveSpace(raw, `Path for variant “${m[1]}” must be a string.`);
+    m = key.match(/^Путь варианта «(.*)» не содержит штрихов\.$/);
+    if (m) return preserveSpace(raw, `Path for variant “${m[1]}” contains no strokes.`);
 
     if (key.includes('Сервер не отвечает')) return preserveSpace(raw, 'The server is not responding. Start Handwrite-plot again.');
     if (key === 'Загружаю шрифт…') return preserveSpace(raw, 'Uploading font…');
@@ -395,15 +551,18 @@
     if (key === 'Загрузите документ, чтобы увидеть раскладку') return preserveSpace(raw, 'Load a document to see the layout');
     if (key === 'документ не загружен') return preserveSpace(raw, 'no document loaded');
 
-    // Units inside otherwise dynamic metadata such as "37,1 КБ".
-    if (/\b(?:КБ|МБ|зн\.|стр\.|мин|ч)\b/.test(key)) {
+    // Units inside otherwise dynamic metadata such as "37,1 КБ" or "0,10 мм".
+    if (/(?:^|[\s\u00a0])(?:КБ|МБ|Б|зн\.|стр\.|мин|ч|с|мм)(?=$|[\s\u00a0·,.)])/.test(key)) {
       return preserveSpace(raw, key
-        .replace(/\bКБ\b/g, 'KB')
-        .replace(/\bМБ\b/g, 'MB')
-        .replace(/\bзн\./g, 'chars')
-        .replace(/\bстр\./g, 'pages')
-        .replace(/\bмин\b/g, 'min')
-        .replace(/\bч\b/g, 'h'));
+        .replace(/(^|[\s\u00a0])КБ(?=$|[\s\u00a0·,.)])/g, '$1KB')
+        .replace(/(^|[\s\u00a0])МБ(?=$|[\s\u00a0·,.)])/g, '$1MB')
+        .replace(/(^|[\s\u00a0])Б(?=$|[\s\u00a0·,.)])/g, '$1B')
+        .replace(/(^|[\s\u00a0])зн\.(?=$|[\s\u00a0·,.)])/g, '$1chars')
+        .replace(/(^|[\s\u00a0])стр\.(?=$|[\s\u00a0·,.)])/g, '$1pages')
+        .replace(/(^|[\s\u00a0])мин(?=$|[\s\u00a0·,.)])/g, '$1min')
+        .replace(/(^|[\s\u00a0])ч(?=$|[\s\u00a0·,.)])/g, '$1h')
+        .replace(/(^|[\s\u00a0])с(?=$|[\s\u00a0·,.)])/g, '$1s')
+        .replace(/(^|[\s\u00a0])мм(?=$|[\s\u00a0·,.)])/g, '$1mm'));
     }
     return raw;
   }
@@ -416,11 +575,13 @@
   }
 
   function translateAttrs(el) {
-    for (const name of ['placeholder', 'title', 'aria-label']) {
+    if (!el || el.id === 'btnLang') return;
+    for (const name of ['placeholder', 'title', 'aria-label', 'alt']) {
       const raw = el.getAttribute && el.getAttribute(name);
       if (!raw || !/[А-Яа-яЁё]/.test(raw)) continue;
       const key = raw.trim();
-      if (EN_ATTRS[key]) el.setAttribute(name, EN_ATTRS[key]);
+      const next = EN_ATTRS[key] || translateText(raw);
+      if (next && next !== raw) el.setAttribute(name, next);
     }
   }
 
@@ -475,12 +636,19 @@
       const observer = new MutationObserver(records => {
         for (const record of records) {
           if (record.type === 'characterData') translateTextNode(record.target);
+          else if (record.type === 'attributes') translateAttrs(record.target);
           else if (record.type === 'childList') {
             for (const node of record.addedNodes) translateTree(node);
           }
         }
       });
-      observer.observe(document.body, {childList: true, subtree: true, characterData: true});
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['title', 'placeholder', 'aria-label', 'alt']
+      });
     }
   }
 
